@@ -52,6 +52,17 @@ async function estimateStorage(): Promise<StorageEstimate | undefined> {
   return undefined
 }
 
+/** Tauri commands reject with plain strings; other bridges reject with Error objects. */
+function errorMessage(reason: unknown, fallback: string): string {
+  if (reason instanceof Error && reason.message) return reason.message
+  if (typeof reason === 'string' && reason) return reason
+  if (reason && typeof reason === 'object' && 'message' in reason) {
+    const message = (reason as { message?: unknown }).message
+    if (typeof message === 'string' && message) return message
+  }
+  return fallback
+}
+
 interface DialogsOverlayProps {
   renamingSong: Song | undefined
   renameArtist: string
@@ -490,7 +501,7 @@ export default function App() {
       setTransport({ currentTime: 0, duration: engine.duration, isPlaying: false })
       await library.touchSong(target.name, { duration: engine.duration })
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownAudioLoadingError')
+      const message = errorMessage(reason, t('unknownAudioLoadingError'))
       setError(t('loadSongFailed', { name: song.name, message }))
     } finally {
       setLoadingSong(undefined)
@@ -607,7 +618,7 @@ export default function App() {
         setError(t('storageFull'))
         return
       }
-      const message = reason instanceof Error ? reason.message : t('unknownImportError')
+      const message = errorMessage(reason, t('unknownImportError'))
       setError(t('importFailed', { message }))
     } finally {
       if (jobId) void window.api.discardStems(jobId).catch(() => undefined)
@@ -647,7 +658,7 @@ export default function App() {
     void sync.downloadAllSongs((name, percent) => setDownloading({ name, percent }))
       .then(() => setDownloading(undefined))
       .catch((reason) => {
-        const message = reason instanceof Error ? reason.message : String(reason)
+        const message = errorMessage(reason, String(reason))
         setError(t('loadSongFailed', { name: 'Google Drive', message }))
         setDownloading(undefined)
       })
@@ -658,7 +669,7 @@ export default function App() {
       const staged = await window.api.stageFileBuffer(file.name, new Uint8Array(await file.arrayBuffer()))
       await importSong(async () => ({ sourceName: staged }))
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownImportError')
+      const message = errorMessage(reason, t('unknownImportError'))
       setError(t('importFailed', { message }))
     }
   }, [importSong, t])
@@ -700,7 +711,7 @@ export default function App() {
       if (activeSong === renamingSong.name) setActiveSong(newName)
       setRenamingSong(undefined)
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownRenameError')
+      const message = errorMessage(reason, t('unknownRenameError'))
       setError(t('renameFailed', { name: renamingSong.name, message }))
     }
   }, [activeSong, library, renameArtist, renameTitle, renamingSong, sync, t])
@@ -723,7 +734,7 @@ export default function App() {
             setTransport({ currentTime: 0, duration: 0, isPlaying: false })
           }
         } catch (reason) {
-          const message = reason instanceof Error ? reason.message : t('unknownDeletionError')
+          const message = errorMessage(reason, t('unknownDeletionError'))
           setError(t('deleteSongFailed', { name: song.name, message }))
         }
       },
@@ -751,7 +762,7 @@ export default function App() {
             setTransport({ currentTime: 0, duration: 0, isPlaying: false })
           }
         } catch (reason) {
-          const message = reason instanceof Error ? reason.message : t('unknownDeletionError')
+          const message = errorMessage(reason, t('unknownDeletionError'))
           setError(t('deleteSongFailed', { name: songsToDelete[0].name, message }))
         }
       },
@@ -778,7 +789,7 @@ export default function App() {
           await sync.downloadSong(song.name, (percent) => setDownloading({ name: song.name, percent }))
         }
       } catch (reason) {
-        const message = reason instanceof Error ? reason.message : String(reason)
+        const message = errorMessage(reason, String(reason))
         setError(t('loadSongFailed', { name: 'Google Drive', message }))
       } finally {
         setDownloading(undefined)
@@ -814,7 +825,7 @@ export default function App() {
             return remaining
           })
         } catch (reason) {
-          const message = reason instanceof Error ? reason.message : t('unknownStemDeletionError')
+          const message = errorMessage(reason, t('unknownStemDeletionError'))
           setError(t('deleteStemFailed', { stem: track.name, message }))
         }
       },
@@ -834,7 +845,7 @@ export default function App() {
       const savedPath = await window.api.exportMix(activeSong, mp3)
       if (savedPath) setNotice(t('mixExported', { path: savedPath }))
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownExportError')
+      const message = errorMessage(reason, t('unknownExportError'))
       setError(t('exportFailed', { message }))
     } finally {
       setExportingMix(false)
@@ -854,7 +865,7 @@ export default function App() {
       const savedPath = await window.api.exportStems(activeSong, stems)
       if (savedPath) setNotice(t('stemsExported', { path: savedPath }))
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownExportError')
+      const message = errorMessage(reason, t('unknownExportError'))
       setError(t('exportFailed', { message }))
     } finally {
       setExportingStems(false)
