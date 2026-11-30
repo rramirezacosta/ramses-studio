@@ -9,6 +9,16 @@ export interface SeparationResult {
   stems: StemName[]
 }
 
+/** Metadata used by the consent dialog before downloading the ONNX weights. */
+export interface ModelStatus {
+  installed: boolean
+  sizeBytes: number
+  fileName: string
+  source: string
+  revision: string
+  sha256: string
+}
+
 /** One file listed from the Drive app-data folder. */
 export interface DriveFileMeta {
   id: string
@@ -32,6 +42,8 @@ declare global {
       prepareImport: () => Promise<{ sourceName: string } | null>
       cancelImport: () => Promise<boolean>
       prepareYouTubeImport: (url: string) => Promise<{ sourceName: string; thumbnailPath?: string }>
+      modelStatus: () => Promise<ModelStatus>
+      downloadModel: () => Promise<void>
       separateStems: (audio: StereoAudio) => Promise<SeparationResult>
       takeStem: (jobId: string, name: StemName) => Promise<Uint8Array>
       discardStems: (jobId: string) => Promise<boolean>

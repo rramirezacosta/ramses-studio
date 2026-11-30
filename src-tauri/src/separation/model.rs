@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Instant;
 
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -52,9 +53,70 @@ fn download_lock() -> &'static tokio::sync::Mutex<()> {
     LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
+/// Metadata the renderer needs to explain an on-demand download to the user.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelStatus {
+    pub installed: bool,
+    pub size_bytes: u64,
+    pub file_name: &'static str,
+    pub source: &'static str,
+    pub revision: &'static str,
+    pub sha256: &'static str,
+}
+
+/// Describe the model and whether a verified copy is already available.
+/// This never downloads: the renderer asks for consent before transferring the weights.
+pub async fn model_status(app: &tauri::AppHandle) -> Result<ModelStatus, String> {
+    let installed = installed_model(app).await?.is_some();
+    Ok(ModelStatus {
+        installed,
+        size_bytes: MODEL_BYTES,
+        file_name: MODEL_FILE,
+        source: MODEL_SOURCE,
+        revision: MODEL_REVISION,
+        sha256: MODEL_SHA256,
+    })
+}
+
+/// Resolve a model that is already on disk. `None` means a download is needed.
+/// A valid cache hit is remembered so later checks skip re-hashing 258 MB.
+pub async fn installed_model(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
+    if let Some(path) = local_override() {
+        return Ok(if path.is_file() {
+            eprintln!("[model] using {OVERRIDE_ENV} override: {}", path.display());
+            Some(path)
+        } else {
+            None
+        });
+    }
+
+    if let Some(path) = verified_path().get() {
+        if path.is_file() {
+            eprintln!("[model] remembered cache hit: {}", path.display());
+            return Ok(Some(path.clone()));
+        }
+        eprintln!("[model] remembered cache path is gone: {}", path.display());
+    }
+
+    let cache_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?
+        .join("models");
+    let target = cache_dir.join(MODEL_FILE);
+    if is_valid(&target).await {
+        eprintln!("[model] using verified cached model: {}", target.display());
+        let _ = verified_path().set(target.clone());
+        return Ok(Some(target));
+    }
+    Ok(None)
+}
+
 /// Return the model path, downloading it into the app data cache if needed.
 /// Cancellation is checked while streaming so a cancelled import does not keep
-/// transferring a large file.
+/// transferring a large file. Only the explicit `download_model` command calls
+/// this; separation itself uses `installed_model` and never downloads silently.
 pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Result<PathBuf, String> {
     eprintln!("[model] ensure_model: resolving ONNX model");
     if let Some(path) = local_override() {
@@ -68,12 +130,8 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
         };
     }
 
-    if let Some(path) = verified_path().get() {
-        if path.is_file() {
-            eprintln!("[model] remembered cache hit: {}", path.display());
-            return Ok(path.clone());
-        }
-        eprintln!("[model] remembered cache path is gone: {}", path.display());
+    if let Some(path) = installed_model(app).await? {
+        return Ok(path);
     }
 
     let cache_dir = app
@@ -88,20 +146,13 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
     eprintln!("[model] cache dir: {}", cache_dir.display());
     eprintln!("[model] cache target: {}", target.display());
 
-    if is_valid(&target).await {
-        eprintln!("[model] using verified cached model: {}", target.display());
-        let _ = verified_path().set(target.clone());
-        return Ok(target);
-    }
-
     eprintln!("[model] waiting for download lock");
     let _guard = download_lock().lock().await;
     eprintln!("[model] acquired download lock");
     // Another import may have finished while we waited for the lock.
-    if is_valid(&target).await {
+    if let Some(path) = installed_model(app).await? {
         eprintln!("[model] cache became valid while waiting for lock");
-        let _ = verified_path().set(target.clone());
-        return Ok(target);
+        return Ok(path);
     }
 
     let temporary = cache_dir.join(format!("{MODEL_FILE}.{}.tmp", std::process::id()));
@@ -263,5 +314,24 @@ mod tests {
     fn digest_is_lowercase_sha256_hex() {
         assert_eq!(MODEL_SHA256.len(), 64);
         assert!(MODEL_SHA256.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
+    }
+
+    #[test]
+    fn status_metadata_is_serialized_for_the_renderer() {
+        let status = ModelStatus {
+            installed: false,
+            size_bytes: MODEL_BYTES,
+            file_name: MODEL_FILE,
+            source: MODEL_SOURCE,
+            revision: MODEL_REVISION,
+            sha256: MODEL_SHA256,
+        };
+        let json = serde_json::to_value(&status).expect("status should serialize");
+        assert_eq!(json["installed"], false);
+        assert_eq!(json["sizeBytes"], MODEL_BYTES);
+        assert_eq!(json["fileName"], MODEL_FILE);
+        assert_eq!(json["source"], MODEL_SOURCE);
+        assert_eq!(json["revision"], MODEL_REVISION);
+        assert_eq!(json["sha256"], MODEL_SHA256);
     }
 }

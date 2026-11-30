@@ -9,7 +9,7 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import type { DriveFileMeta, DriveUploadRequest, SeparationResult } from '../types/platform'
+import type { DriveFileMeta, DriveUploadRequest, ModelStatus, SeparationResult } from '../types/platform'
 import type { StereoAudio, StemName } from '../components/stemsplitter/types'
 
 type WindowButton = 'minimize' | 'maximize' | 'close'
@@ -100,6 +100,8 @@ if (isTauri) {
     cancelImport: () => invoke<boolean>('cancel_import'),
     prepareYouTubeImport: (url: string) =>
       invoke<{ sourceName: string; thumbnailPath?: string }>('prepare_youtube_import', { url }),
+    modelStatus: () => invoke<ModelStatus>('model_status'),
+    downloadModel: () => invoke<void>('download_model'),
     separateStems: (audio: StereoAudio) =>
       invokeRaw<SeparationResult>('separate_stems', encodeStereoAudio(audio), {
         'x-sample-rate': String(audio.sampleRate),

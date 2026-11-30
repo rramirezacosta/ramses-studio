@@ -12,6 +12,7 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Emitter};
 
 use super::{header_string, unique_id};
+use crate::separation::model::{self, ModelStatus};
 use crate::separation::{self, SAMPLE_RATE, STEM_NAMES};
 
 #[derive(Debug, Serialize)]
@@ -45,6 +46,30 @@ pub fn cancel_active() {
     }
 }
 
+/// Model metadata for the on-demand download consent dialog. Never downloads.
+#[tauri::command]
+pub async fn model_status(app: AppHandle) -> Result<ModelStatus, String> {
+    model::model_status(&app).await
+}
+
+/// Fetch the model only after the renderer has obtained the user's consent.
+/// The cancellation flag is shared with `cancel_import` so a transfer can be stopped.
+#[tauri::command]
+pub async fn download_model(app: AppHandle) -> Result<(), String> {
+    let cancelled = Arc::new(AtomicBool::new(false));
+    active_imports()
+        .lock()
+        .map_err(|error| error.to_string())?
+        .push(cancelled.clone());
+
+    let result = model::ensure_model(&app, &cancelled).await.map(|_| ());
+
+    if let Ok(mut flags) = active_imports().lock() {
+        flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
+    }
+    result
+}
+
 #[tauri::command]
 pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<SeparationResult, String> {
     let bytes = match request.body() {
@@ -75,11 +100,20 @@ pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<Sepa
         .map_err(|error| error.to_string())?
         .push(cancelled.clone());
 
-    // Downloads to the local cache on first use; emits its own progress stages.
-    let model = match separation::model::ensure_model(&app, &cancelled).await {
-        Ok(path) => {
+    // The model is fetched by `download_model` after user consent; separation
+    // itself never triggers a silent download.
+    let model = match model::installed_model(&app).await {
+        Ok(Some(path)) => {
             eprintln!("[model] separation using model at {}", path.display());
             path
+        }
+        Ok(None) => {
+            let error = "The AI model is not installed. Accept the model download prompt and try again.".to_string();
+            eprintln!("[model] separation aborted: {error}");
+            if let Ok(mut flags) = active_imports().lock() {
+                flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
+            }
+            return Err(error);
         }
         Err(error) => {
             eprintln!("[model] separation aborted: model unavailable: {error}");
