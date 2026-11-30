@@ -45,17 +45,25 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         video.formats.len()
     );
 
-    // Prefer a standalone audio stream; fall back to a progressive (muxed)
-    // format for videos where no audio-only representation exists.
     // Prefer a progressive (muxed) format: on networks without a PO token,
     // YouTube's adaptive audio streams are frequently 403-gated while the
-    // progressive stream downloads normally.
-    let format = video
-        .formats()
-        .best_progressive()
-        .or_else(|_| video.formats().best_audio())
-        .map_err(|error| format!("No suitable audio format found for this video: {error}"))?;
-    eprintln!("[youtube] selected itag={:?} container={:?}", format.itag, format.container);
+    // progressive stream downloads normally. Keep the best audio-only stream as
+    // a fallback for videos without a progressive representation.
+    let mut candidates: Vec<&ytdown::Format> = Vec::new();
+    for format in [video.formats().best_progressive(), video.formats().best_audio()] {
+        if let Ok(format) = format {
+            if !candidates.iter().any(|c| c.itag == format.itag && c.url == format.url) {
+                candidates.push(format)
+            }
+        }
+    }
+    if candidates.is_empty() {
+        return Err("No suitable audio format found for this video.".into());
+    }
+    eprintln!(
+        "[youtube] candidate itags: {:?}",
+        candidates.iter().map(|f| f.itag).collect::<Vec<_>>()
+    );
 
     let directory = PathBuf::from(std::env::temp_dir()).join(format!("ramses-youtube-{}", unique_id()));
     fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
@@ -67,39 +75,58 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         video.title.clone()
     };
     let base = safe_file_name(&title, "audio");
-    let extension = match &format.container {
+    let preferred = candidates[0];
+    let extension = match &preferred.container {
         Some(Container::WebM) | Some(Container::Weba) => "webm",
         Some(Container::M4a) => "m4a",
         Some(Container::Mp4) => "mp4",
-        _ if format.video.is_some() => "mp4",
+        _ if preferred.video.is_some() => "mp4",
         _ => "m4a",
     };
     let source_path = directory.join(format!("{base}.{extension}"));
 
     let _ = app.emit("songs:import-stage", "Downloading audio...");
-    let progress_app = app.clone();
-    client
-        .download(format, &source_path)
-        .progress(move |progress| {
-            if let Some(percent) = progress.percent() {
-                let _ = progress_app.emit(
-                    "songs:import-progress",
-                    serde_json::json!({
-                        "progress": percent / 100.0,
-                        "currentSegment": 1,
-                        "totalSegments": 1,
-                    }),
+    let mut last_error = "no downloadable format".to_string();
+    for format in candidates {
+        eprintln!("[youtube] trying itag={:?}", format.itag);
+        let progress_app = app.clone();
+        let attempt = client
+            .download(format, &source_path)
+            // A failed attempt must never be resumed by the next format.
+            .resume(false)
+            .progress(move |progress| {
+                if let Some(percent) = progress.percent() {
+                    let _ = progress_app.emit(
+                        "songs:import-progress",
+                        serde_json::json!({
+                            "progress": percent / 100.0,
+                            "currentSegment": 1,
+                            "totalSegments": 1,
+                        }),
+                    );
+                }
+                eprintln!(
+                    "[youtube] downloaded {}/{} bytes",
+                    progress.bytes_downloaded,
+                    progress.total_bytes.unwrap_or(0)
                 );
+            })
+            .await;
+        match attempt {
+            Ok(()) => {
+                eprintln!("[youtube] audio staged at {}", source_path.display());
+                break;
             }
-            eprintln!(
-                "[youtube] downloaded {}/{} bytes",
-                progress.bytes_downloaded,
-                progress.total_bytes.unwrap_or(0)
-            );
-        })
-        .await
-        .map_err(|error| format!("Could not download YouTube audio: {error}"))?;
-    eprintln!("[youtube] audio staged at {}", source_path.display());
+            Err(error) => {
+                last_error = error.to_string();
+                eprintln!("[youtube] itag={:?} failed: {last_error}", format.itag);
+                let _ = fs::remove_file(&source_path);
+            }
+        }
+    }
+    if !source_path.is_file() {
+        return Err(format!("Could not download YouTube audio: {last_error}"));
+    }
 
     let thumbnail_path = match video.thumbnails.first() {
         Some(thumbnail) => {
