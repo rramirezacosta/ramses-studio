@@ -174,7 +174,7 @@ async function downloadYouTubeAudio(url: string, notifyStage: (stage: string) =>
     throw new Error('No suitable audio format found for this video')
   }
 
-  // Download audio. The renderer decodes the source with WebAssembly FFmpeg,
+  // Download audio. The renderer decodes the source with AudioContext.decodeAudioData,
   // so no native converter (or WAV staging) is needed here.
   let audioDownloaded = false
   let lastError: string | null = null

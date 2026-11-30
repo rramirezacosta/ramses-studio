@@ -15,6 +15,28 @@ export interface DecodedAudio {
   channels: Float32Array[]
 }
 
+let fallbackContext: AudioContext | undefined
+
+/** Decode on the main thread when workers cannot provide OfflineAudioContext. */
+function decodeOnMainThread(buffer: ArrayBuffer): Promise<DecodedAudio> {
+  const ContextClass = window.AudioContext
+    ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!ContextClass) return Promise.reject(new Error('Audio decoding is not supported in this webview.'))
+  fallbackContext ??= new ContextClass()
+  return fallbackContext.decodeAudioData(buffer).then((audioBuffer) => {
+    const channels: Float32Array[] = []
+    for (let index = 0; index < audioBuffer.numberOfChannels; index += 1) {
+      channels.push(audioBuffer.getChannelData(index).slice())
+    }
+    return {
+      sampleRate: audioBuffer.sampleRate,
+      numberOfChannels: audioBuffer.numberOfChannels,
+      duration: audioBuffer.duration,
+      channels,
+    }
+  })
+}
+
 export function decodeAudioInWorker(arrayBuffer: ArrayBuffer): Promise<DecodedAudio> {
   return new Promise<DecodedAudio>((resolve, reject) => {
     const id = nextId++
@@ -29,6 +51,9 @@ export function decodeAudioInWorker(arrayBuffer: ArrayBuffer): Promise<DecodedAu
           duration: event.data.duration,
           channels: event.data.channels,
         })
+      } else if (event.data.type === 'decode-on-main') {
+        // The worker handed the buffer back: WebKit lacks OfflineAudioContext there.
+        decodeOnMainThread(event.data.buffer as ArrayBuffer).then(resolve, reject)
       } else {
         reject(new Error(event.data.error ?? 'Audio decoding failed.'))
       }
@@ -54,14 +79,14 @@ export function computePeaksInWorker(channels: Float32Array[], columns: number):
       }
     }
     instance.addEventListener('message', handler)
-    // Use SharedArrayBuffer to transfer channel data without copying,
-    // avoiding the overhead of .slice() on large Float32Array buffers.
-    const transferred = channels.map(
-      (channel) => new Float32Array(new SharedArrayBuffer(channel.byteLength)),
-    )
-    for (let i = 0; i < channels.length; i += 1) {
-      transferred[i].set(channels[i])
-    }
+    // Copy into fresh ArrayBuffers and transfer ownership to the worker. This
+    // avoids SharedArrayBuffer, which needs cross-origin isolation headers that
+    // Tauri's custom asset protocol does not provide.
+    const transferred = channels.map((channel) => {
+      const copy = new Float32Array(channel.length)
+      copy.set(channel)
+      return copy
+    })
     instance.postMessage({ type: 'peaks', id, channels: transferred, columns }, transferred.map((channel) => channel.buffer))
   })
 }

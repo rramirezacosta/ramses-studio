@@ -9,7 +9,9 @@ import { TitleBar } from './components/layout/TitleBar'
 import { TransportBar } from './components/layout/TransportBar'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { encodeWav } from './components/stemsplitter/audio/wav'
-import { createCoverArt, decodeWithFfmpeg, encodeMp3WithFfmpeg } from './components/stemsplitter/audio/ffmpeg'
+import { createCoverArt } from './components/stemsplitter/audio/cover'
+import { decodeAudio } from './components/stemsplitter/audio/decode'
+import { encodeMp3 } from './components/stemsplitter/audio/mp3'
 import { useTranslation } from './i18n'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useTransportStore } from './store/useTransportStore'
@@ -543,7 +545,7 @@ export default function App() {
       }
       setImportStage(t('decodingAudio'))
       const buffer = await window.api.readFileBuffer(prepared.sourceName)
-      const audio = await decodeWithFfmpeg(buffer, undefined, controller.signal)
+      const audio = await decodeAudio(buffer, controller.signal)
       if (controller.signal.aborted) return
       const separated = await window.api.separateStems(audio)
       jobId = separated.jobId
@@ -553,7 +555,7 @@ export default function App() {
       const currentJobId = separated.jobId
       const encodedEntries = await Promise.all(separated.stems.map(async (stemName) => {
         const wav = await window.api.takeStem(currentJobId, stemName)
-        const mp3 = await encodeMp3WithFfmpeg(wav, controller.signal)
+        const mp3 = await encodeMp3(wav, controller.signal)
         return [stemName, mp3] as const
       }))
       const stems = Object.fromEntries(encodedEntries) as Record<StemName, Uint8Array>
@@ -805,7 +807,7 @@ export default function App() {
       const mix = await engine.renderMix()
       if (!mix) return
       const wav = encodeWav(mix)
-      const mp3 = await encodeMp3WithFfmpeg(wav)
+      const mp3 = await encodeMp3(wav)
       const savedPath = await window.api.exportMix(activeSong, mp3)
       if (savedPath) setNotice(t('mixExported', { path: savedPath }))
     } catch (reason) {
