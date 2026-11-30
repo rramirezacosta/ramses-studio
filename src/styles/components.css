@@ -3292,11 +3292,21 @@ code {
   flex-direction: row-reverse;
   margin: -24px 24px -24px -24px;
   padding-top: 24px;
-  padding-right: 0;
-  padding-left: 24px;
+  padding-right: auto;
+  padding-left: auto;
+  text-align: center;
+  align-items: center;
 }
 .dialog-header h2 {
   margin: 0;
+}
+/* Dialogs without a close button: center the title and keep the grid row from collapsing into the body. */
+.no-close-dialog .dialog-header,
+.app-shell.buttons-left .no-close-dialog .dialog-header {
+  justify-content: center;
+  margin: -24px -24px 0;
+  padding: 24px 24px 0;
+  text-align: center;
 }
 .dialog-close {
   display: grid;

@@ -17,8 +17,8 @@ export function DuplicateDialog({ displayName, onCancel, onReplace, onKeepBoth }
 
   return (
     <div className="dialog-backdrop" role="presentation" onClick={onCancel}>
-      <div className="rename-dialog confirm-dialog" ref={ref} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="duplicate-title">
-        <div className="dialog-header"><h2 id="duplicate-title">{t('duplicateSongTitle')}</h2><button type="button" className="dialog-close" onClick={onCancel} aria-label={t('close')}>×</button></div>
+      <div className="rename-dialog confirm-dialog no-close-dialog" ref={ref} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="duplicate-title">
+        <div className="dialog-header"><h2 id="duplicate-title">{t('duplicateSongTitle')}</h2></div>
         <p id="duplicate-body">{t('duplicateSongBody', { name: displayName })}</p>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>{t('cancel')}</button>
