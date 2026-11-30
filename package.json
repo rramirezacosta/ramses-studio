@@ -9,8 +9,14 @@
   "desktopName": "ramses-studio",
   "scripts": {
     "dev": "vite",
+    "dev:tauri": "vite --mode tauri",
     "build": "tsc --noEmit && vite build",
+    "build:tauri": "tsc --noEmit && vite build --mode tauri",
     "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "debug:youtube": "cargo run --manifest-path src-tauri/Cargo.toml --example youtube_debug --",
     "package:linux": "npm run build && electron-builder --linux AppImage",
     "package:linux:publish": "npm run build && electron-builder --linux AppImage --publish always",
     "package:rpm": "npm run build && electron-builder --linux rpm",
@@ -21,6 +27,8 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
+    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/plugin-opener": "^2",
     "idb": "^8.0.4",
     "lucide-react": "^1.70.0",
     "music-metadata": "^13.0.3",
@@ -31,6 +39,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

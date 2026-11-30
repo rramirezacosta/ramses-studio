@@ -14,5 +14,5 @@
     "strict": true,
     "types": ["node"]
   },
-  "include": ["src", "electron", "vite.config.ts", "package.json"]
+  "include": ["src", "electron", "scripts", "vite.config.ts", "package.json"]
 }

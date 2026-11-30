@@ -26,6 +26,12 @@
   pointer-events: none;
 }
 
+.titlebar,
+.titlebar * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .titlebar {
   position: relative;
   z-index: 4;

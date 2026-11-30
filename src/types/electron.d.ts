@@ -57,6 +57,7 @@ declare global {
       openReleasesPage: () => Promise<void>
       onUpdaterState: (listener: (state: { status: string; version?: string; message?: string }) => void) => () => void
       getSystemRam: () => Promise<number>
+      getStorageEstimate: () => Promise<{ usage: number; quota: number }>
     }
   }
 }

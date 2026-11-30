@@ -61,6 +61,50 @@ Start the Electron app in development mode:
 npm run dev
 ```
 
+### Tauri (in progress)
+
+The Tauri v2 port lives in `src-tauri/` and shares the entire React renderer with
+Electron. The `window.api` bridge is implemented in `src/platform/tauri.ts`.
+
+```bash
+# Requires the Rust toolchain plus WebKit2GTK (see tauri.app/start/prerequisites)
+npm run tauri:dev
+```
+
+To trace a YouTube import step by step (resolution, metadata, format choice,
+download progress, staged files), run the CLI debugger:
+
+```bash
+npm run debug:youtube -- 'https://www.youtube.com/watch?v=oaWEdtlDsXw'
+```
+
+It runs the same `ytdown` engine as the Tauri app and prints every step.
+
+In `npm run tauri:dev`, renderer logs are mirrored to the terminal by a
+`debug_log` command (prefixed with `[webview]`), and the Rust backend writes its
+own `[youtube]` progress lines there too.
+
+**Current status:** the Tauri shell, frameless window (drag from the titlebar),
+window controls, file dialogs, file staging, MP3/ZIP export, YouTube import,
+and Google Drive sync are implemented. Tauri's YouTube import uses the Rust
+[`ytdown`](https://github.com/4thel00z/ytdown) library; Electron keeps its
+original JavaScript extractor. `vendor/ytdown` contains a one-line patch that
+prefers the ANDROID InnerTube client (the default iOS fallback produces
+403-gated URLs in some networks), wired in via Cargo's `[patch.crates-io]`.
+Stem separation now runs in Rust through ONNX Runtime with the same HTDemucs
+model (downloaded on first use as described above) and all available CPU cores.
+Auto-update is still a placeholder
+(command `check_for_updates` reports `portable`) pending phase 5; until then,
+use the releases page linked in the app for manual downloads.
+
+Google Drive uses the same installed-app PKCE flow as Electron. Set
+`GOOGLE_CLIENT_ID` (and optionally `GOOGLE_CLIENT_SECRET` for confidential
+clients) in the environment before `npm run tauri:dev` or `npm run tauri build`
+to configure sign-in. The flow opens the system browser and completes on a
+loopback redirect. Tokens stay in the main process in a private file under the
+app data directory (owner-only permissions on Unix); unlike Electron, the Tauri
+build does not use an OS keychain.
+
 ## Building
 
 Run the type check and production build:
@@ -80,6 +124,14 @@ Create a distributable package:
 
 The equivalent npm commands are `npm run package:linux`, `npm run package:flatpak`, and `npm run package:windows`.
 
+To build the Tauri AppImage instead (Rust toolchain required):
+
+```bash
+npm run tauri build -- --bundles appimage
+```
+
+The AppImage is written to `src-tauri/target/release/bundle/appimage/`.
+
 ## Usage
 
 1. Select **Import Audio** and choose a WAV, FLAC, or MP3 file.
@@ -90,6 +142,6 @@ The equivalent npm commands are `npm run package:linux`, `npm run package:flatpa
 ## Technology
 
 - Electron, React, and Vite
-- ONNX Runtime Node.js for local model inference
-- HTDemucs six-stem ONNX model
+- ONNX Runtime (Node.js in Electron, `ort` in Tauri) for local model inference
+- HTDemucs six-stem ONNX model, fetched on demand from a pinned, checksummed source
 - Web Audio API transport and mixing controls

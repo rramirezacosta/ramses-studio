@@ -1,0 +1,39 @@
+[package]
+name = "ramses-studio"
+version = "1.3.1"
+description = "Ramses Studio"
+authors = ["Rodolfo Ramirez Acosta <rodolfo@itepo.mx>"]
+edition = "2021"
+rust-version = "1.92"
+
+[lib]
+name = "ramses_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.32"
+# Local stem separation: ONNX Runtime 1.31 (same runtime version as
+# onnxruntime-node in the Electron app) with CPU inference on all cores.
+ort = "2.0.0-rc.15"
+# Google Drive sync (PKCE OAuth + Drive v3 REST calls).
+base64 = "0.22"
+getrandom = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "charset"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread", "fs", "io-util"] }
+url = "2.5"
+ytdown = "0.8"
+
+[features]
+default = []
+
+[patch.crates-io]
+ytdown = { path = "../vendor/ytdown" }
