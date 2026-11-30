@@ -28,7 +28,7 @@ export function parseSongName(name: string): SongNameParts {
   return { title: name.replaceAll('-', ' ').trim() }
 }
 
-/** Derive the folder slug from artist and title (double-dash boundary), matching the import pipeline (electron/ipc/stemImport.ts songNameFrom). */
+/** Derive the folder slug from artist and title (double-dash boundary), matching the import pipeline (the import pipeline). */
 export function songFolderName(artist: string, title: string): string {
   const slug = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   const artistSlug = slug(artist)

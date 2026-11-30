@@ -374,7 +374,7 @@
       <div class="card reveal">
         <div class="icon">📥</div>
         <h3>Any source, decoded</h3>
-        <p>Bundled WebAssembly FFmpeg decodes, encodes, and generates cover art; YouTube audio is fetched with a pure-JS extractor.</p>
+        <p>Audio is decoded by the browser, MP3 encoding runs in a worker, and cover art is drawn on a canvas — no native converter needed; YouTube audio is resolved and downloaded in Rust.</p>
       </div>
       <div class="card reveal">
         <div class="icon">🔒</div>
@@ -389,7 +389,7 @@
     <p class="section-lede">From import to hands-on-keys in under a minute.</p>
     <div class="steps">
       <div class="step reveal"><span class="num">1</span><p><b>Import audio</b> — choose a WAV, FLAC, or MP3 file, or paste a YouTube URL.</p></div>
-      <div class="step reveal"><span class="num">2</span><p><b>Separate</b> — the bundled AI model runs locally.</p></div>
+      <div class="step reveal"><span class="num">2</span><p><b>Separate</b> — the AI model runs locally, downloaded once on first use.</p></div>
       <div class="step reveal"><span class="num">3</span><p><b>Open the song</b> — all six stems load as tracks in the timeline.</p></div>
       <div class="step reveal"><span class="num">4</span><p><b>Rehearse</b> — mute and solo tracks, balance the mix, and loop the tricky sections.</p></div>
     </div>
@@ -398,7 +398,7 @@
   <footer>
     <div>
       <span class="foot-brand"><img src="assets/app_512.png" alt="" /> Ramses Studio</span><br />
-      Built with Electron · React · Htdemucs · WebAssembly FFmpeg · YouTube Extractor · ONNX Runtime<br />
+      Built with Tauri · React · Htdemucs · ytdown · ONNX Runtime<br />
       Made by <a href="https://github.com/rramirezacosta">@rramirezacosta</a> — <a href="https://github.com/rramirezacosta/ramses-studio/releases">download</a> · <a href="https://github.com/rramirezacosta/ramses-studio">source</a> · <a href="privacy.html">privacy</a> · <a href="terms.html">terms</a>
     </div>
   </footer>

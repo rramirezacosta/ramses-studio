@@ -1,5 +1,5 @@
 //! YouTube import via the `ytdown` Rust library. This replaces the JS/undici
-//! extractor for the Tauri build; Electron keeps its own implementation.
+//! extractor for this build; the legacy JS implementation is on the `electron-legacy` branch.
 
 use std::fs;
 use std::path::PathBuf;

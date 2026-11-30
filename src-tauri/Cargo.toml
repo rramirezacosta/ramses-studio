@@ -21,7 +21,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = "0.32"
 # Local stem separation: ONNX Runtime 1.31 (same runtime version as
-# onnxruntime-node in the Electron app) with CPU inference on all cores.
+# the legacy Node runtime) with CPU inference on all cores.
 ort = "2.0.0-rc.15"
 # Google Drive sync (PKCE OAuth + Drive v3 REST calls).
 base64 = "0.22"

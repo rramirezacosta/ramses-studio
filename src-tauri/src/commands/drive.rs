@@ -1,10 +1,10 @@
 //! Google Drive v3 backend for the Tauri build.
 //!
-//! Mirrors `electron/drive/{auth,api,ipc}.ts`: an installed-app PKCE flow with a
+//! Mirrors the legacy `auth/api/ipc` Drive client: an installed-app PKCE flow with a
 //! loopback redirect, tokens cached in a private file under the app data dir,
 //! and files stored flat in Drive's hidden `appDataFolder`. The renderer-side
 //! sync code is shared, so this module only needs to honour the `window.api`
-//! contract declared in `src/types/electron.d.ts`.
+//! contract declared in `src/types/platform.d.ts`.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -156,7 +156,7 @@ fn auth_file(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Write with owner-only permissions on Unix; Windows inherits the user's
-/// profile ACL. This is the Tauri equivalent of Electron's encrypted store —
+/// profile ACL. This replaces the legacy encrypted store —
 /// tokens are never exposed to the renderer.
 fn write_private(path: &PathBuf, contents: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
@@ -407,7 +407,7 @@ async fn list_files(app: &AppHandle) -> Result<Vec<DriveFileMeta>, String> {
     Ok(files)
 }
 
-/// Create or patch a file via a resumable upload session, like Electron does.
+/// Create or patch a file via a resumable upload session, like the legacy client did.
 async fn upload_file(
     app: &AppHandle,
     name: String,

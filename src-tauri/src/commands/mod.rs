@@ -54,7 +54,7 @@ pub(crate) fn unique_id() -> String {
     format!("{}-{}", std::process::id(), nanos)
 }
 
-/// Mirrors the filename sanitizing done by the old Electron IPC handlers.
+/// Mirrors the filename sanitizing done by the the legacy IPC handlers.
 pub(crate) fn safe_file_name(value: &str, fallback: &str) -> String {
     let cleaned: String = value
         .chars()

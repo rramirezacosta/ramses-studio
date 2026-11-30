@@ -81,7 +81,7 @@ pub fn get_storage_estimate(app: AppHandle) -> StorageEstimate {
     StorageEstimate { usage, quota }
 }
 
-/// Read the GNOME window-button layout via gsettings, matching Electron's
+/// Read the GNOME window-button layout via gsettings, matching the legacy window's
 /// old `window:button-layout` handler so the custom title bar stays aligned.
 #[tauri::command]
 pub fn get_window_button_layout() -> WindowButtonLayout {

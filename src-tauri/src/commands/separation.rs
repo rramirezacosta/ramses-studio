@@ -1,6 +1,6 @@
 //! IPC for local stem separation. Audio arrives as a raw body (planar stereo
 //! f32 samples) and the six finished WAV stems are staged per job so the
-//! renderer can pull them one at a time for MP3 encoding, as in Electron.
+//! renderer can pull them one at a time for MP3 encoding, as in the legacy app.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
