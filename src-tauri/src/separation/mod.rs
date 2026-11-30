@@ -167,7 +167,12 @@ struct Engine {
 static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
 
 fn engine(path: &Path) -> Result<&'static Engine, String> {
+    if let Some(existing) = ENGINE.get() {
+        eprintln!("[model] reusing already-loaded ONNX session");
+        return existing.as_ref().map_err(|error| error.clone());
+    }
     let engine = ENGINE.get_or_init(|| {
+        eprintln!("[model] initializing ONNX runtime (threads={})", std::thread::available_parallelism().map(|count| count.get()).unwrap_or(1));
         let environment = ort::init()
             .with_name("ramses-studio")
             .with_telemetry(false)
@@ -185,7 +190,16 @@ fn engine(path: &Path) -> Result<&'static Engine, String> {
             .with_inter_threads(1)
             .map_err(|error| error.to_string())?
             .commit_from_file(path)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| {
+                eprintln!("[model] FAILED to load {}: {}", path.display(), error);
+                error.to_string()
+            })?;
+        eprintln!(
+            "[model] session loaded from {}: inputs={:?} outputs={:?}",
+            path.display(),
+            session.inputs().iter().map(|input| input.name()).collect::<Vec<_>>(),
+            session.outputs().iter().map(|output| output.name()).collect::<Vec<_>>(),
+        );
         Ok(Engine {
             session: Mutex::new(session),
         })

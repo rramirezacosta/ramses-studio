@@ -77,8 +77,12 @@ pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<Sepa
 
     // Downloads to the local cache on first use; emits its own progress stages.
     let model = match separation::model::ensure_model(&app, &cancelled).await {
-        Ok(path) => path,
+        Ok(path) => {
+            eprintln!("[model] separation using model at {}", path.display());
+            path
+        }
         Err(error) => {
+            eprintln!("[model] separation aborted: model unavailable: {error}");
             if let Ok(mut flags) = active_imports().lock() {
                 flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
             }

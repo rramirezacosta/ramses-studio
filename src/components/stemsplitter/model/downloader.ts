@@ -30,20 +30,30 @@ export async function downloadModel({
   signal,
   onProgress,
 }: DownloadOptions): Promise<string> {
+  console.log(`[model] downloadModel: url=${url} cacheDir=${cacheDir}`)
   await mkdir(cacheDir, { recursive: true })
   const target = join(cacheDir, basename(new URL(url).pathname) || 'model.onnx')
-  if (await isValid(target, sha256, expectedBytes)) return target
+  console.log(`[model] cache target: ${target}`)
+  if (await isValid(target, sha256, expectedBytes)) {
+    console.log(`[model] using verified cached model: ${target}`)
+    return target
+  }
 
+  console.log(`[model] fetching from ${url}`)
   const response = await fetch(url, { signal })
+  console.log(`[model] response: HTTP ${response.status} ${response.statusText} from ${response.url}`)
   if (!response.ok) throw new Error(`Model download failed: ${response.status} ${response.statusText}`)
   const total = Number(response.headers.get('content-length')) || expectedBytes || 0
+  console.log(`[model] expected total: ${total} bytes (fallback ${expectedBytes ?? 0})`)
   if (!response.body) throw new Error('Model download returned no body.')
 
   const temporary = `${target}.${process.pid}.tmp`
+  console.log(`[model] temporary download file: ${temporary}`)
   await unlink(temporary).catch(() => undefined)
   const handle = await open(temporary, 'w')
   const hash = createHash('sha256')
   let downloaded = 0
+  let lastLog = 0
   try {
     const reader = response.body.getReader()
     for (;;) {
@@ -54,6 +64,10 @@ export async function downloadModel({
       hash.update(value)
       downloaded += value.byteLength
       onProgress?.(downloaded, total)
+      if (Date.now() - lastLog >= 250) {
+        lastLog = Date.now()
+        console.log(`[model] downloaded ${downloaded}/${total} bytes`)
+      }
     }
   } catch (error) {
     await handle.close().catch(() => undefined)
@@ -63,23 +77,38 @@ export async function downloadModel({
   await handle.close()
 
   const digest = hash.digest('hex')
+  console.log(`[model] verification: ${downloaded} bytes, sha256=${digest}`)
   if ((expectedBytes && downloaded !== expectedBytes) || (sha256 && digest !== sha256.toLowerCase())) {
+    console.log(`[model] verification FAILED (expected ${sha256 ?? `${expectedBytes} bytes`})`)
     await unlink(temporary).catch(() => undefined)
     throw new Error(`Model verification failed: expected ${sha256 ?? `${expectedBytes} bytes`}, got ${digest} (${downloaded} bytes).`)
   }
+  console.log(`[model] promoting ${temporary} -> ${target}`)
   await rename(temporary, target)
+  console.log(`[model] installed at ${target}`)
   return target
 }
 
 async function isValid(path: string, sha256?: string, expectedBytes?: number): Promise<boolean> {
+  console.log(`[model] validating ${path}`)
   try {
     const info = await stat(path)
-    if (!info.isFile() || (expectedBytes && info.size !== expectedBytes)) return false
-    if (!sha256) return true
+    if (!info.isFile() || (expectedBytes && info.size !== expectedBytes)) {
+      console.log(`[model] validate: not a file or size mismatch (${info.size} bytes, expected ${expectedBytes ?? 'any'})`)
+      return false
+    }
+    if (!sha256) {
+      console.log('[model] validate: no sha256 provided, accepting size check')
+      return true
+    }
     const hash = createHash('sha256')
     for await (const chunk of createReadStream(path)) hash.update(chunk)
-    return hash.digest('hex') === sha256.toLowerCase()
-  } catch {
+    const digest = hash.digest('hex')
+    const valid = digest === sha256.toLowerCase()
+    console.log(`[model] validate: sha256=${digest} valid=${valid}`)
+    return valid
+  } catch (error) {
+    console.log(`[model] validate: failed: ${error instanceof Error ? error.message : String(error)}`)
     return false
   }
 }

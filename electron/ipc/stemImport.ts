@@ -20,13 +20,17 @@ const moduleDirectory = dirname(fileURLToPath(import.meta.url))
 let activeModelDownload: AbortController | null = null
 
 async function nativeModelPath(event: IpcMainInvokeEvent): Promise<string> {
+  console.log('[model] resolving ONNX model for separation')
   // Development/offline override, same as the Tauri backend.
-  if (process.env.RAMSES_MODEL_PATH) return process.env.RAMSES_MODEL_PATH
+  if (process.env.RAMSES_MODEL_PATH) {
+    console.log(`[model] using RAMSES_MODEL_PATH override: ${process.env.RAMSES_MODEL_PATH}`)
+    return process.env.RAMSES_MODEL_PATH
+  }
   const controller = new AbortController()
   activeModelDownload = controller
   let lastReport = 0
   try {
-    return await downloadModel({
+    const model = await downloadModel({
       url: MODEL_URL,
       sha256: MODEL_SHA256,
       expectedBytes: MODEL_BYTES,
@@ -39,6 +43,8 @@ async function nativeModelPath(event: IpcMainInvokeEvent): Promise<string> {
         notifyImportStage(event, `Downloading separation model... ${Math.min(percent, 100)}%`)
       },
     })
+    console.log(`[model] separation using model at ${model}`)
+    return model
   } finally {
     activeModelDownload = null
   }

@@ -27,9 +27,12 @@ async function createInferenceSession(source: ModelSource, options: SeparatorOpt
 }
 
 export async function createSession(source: ModelSource, options: SeparatorOptions): Promise<LoadedSession> {
+  console.log(`[model] creating ONNX session from ${typeof source === 'string' ? source : `${source.byteLength} in-memory bytes`}`);
   const session = await createInferenceSession(source, options);
+  const io = detectModelIo(session);
+  console.log(`[model] session loaded: contract=${io.contract} inputs=${JSON.stringify(session.inputNames)} outputs=${JSON.stringify(session.outputNames)}`);
   console.info('[StemSplitter] Using CPU inference.');
-  return { session, io: detectModelIo(session) };
+  return { session, io };
 }
 
 export async function releaseSessions(sessions: Iterable<LoadedSession>): Promise<void> {

@@ -56,18 +56,24 @@ fn download_lock() -> &'static tokio::sync::Mutex<()> {
 /// Cancellation is checked while streaming so a cancelled import does not keep
 /// transferring a large file.
 pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Result<PathBuf, String> {
+    eprintln!("[model] ensure_model: resolving ONNX model");
     if let Some(path) = local_override() {
         return if path.is_file() {
+            eprintln!("[model] using {OVERRIDE_ENV} override: {}", path.display());
             Ok(path)
         } else {
-            Err(format!("{OVERRIDE_ENV} is set to a missing file: {}", path.display()))
+            let message = format!("{OVERRIDE_ENV} is set to a missing file: {}", path.display());
+            eprintln!("[model] {message}");
+            Err(message)
         };
     }
 
     if let Some(path) = verified_path().get() {
         if path.is_file() {
+            eprintln!("[model] remembered cache hit: {}", path.display());
             return Ok(path.clone());
         }
+        eprintln!("[model] remembered cache path is gone: {}", path.display());
     }
 
     let cache_dir = app
@@ -79,32 +85,45 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
         .await
         .map_err(|error| format!("Could not create the model cache: {error}"))?;
     let target = cache_dir.join(MODEL_FILE);
+    eprintln!("[model] cache dir: {}", cache_dir.display());
+    eprintln!("[model] cache target: {}", target.display());
 
     if is_valid(&target).await {
+        eprintln!("[model] using verified cached model: {}", target.display());
         let _ = verified_path().set(target.clone());
         return Ok(target);
     }
 
+    eprintln!("[model] waiting for download lock");
     let _guard = download_lock().lock().await;
+    eprintln!("[model] acquired download lock");
     // Another import may have finished while we waited for the lock.
     if is_valid(&target).await {
+        eprintln!("[model] cache became valid while waiting for lock");
         let _ = verified_path().set(target.clone());
         return Ok(target);
     }
 
     let temporary = cache_dir.join(format!("{MODEL_FILE}.{}.tmp", std::process::id()));
+    eprintln!("[model] temporary download file: {}", temporary.display());
     // A previous crashed download can leave a stale temporary file behind.
+    if tokio::fs::metadata(&temporary).await.is_ok() {
+        eprintln!("[model] removing stale temporary file");
+    }
     let _ = tokio::fs::remove_file(&temporary).await;
 
     let _ = app.emit("songs:import-stage", "Downloading separation model...");
     let client = reqwest::Client::builder()
         .build()
         .map_err(|error| format!("Could not initialise the model downloader: {error}"))?;
+    let url = model_url();
+    eprintln!("[model] fetching from {url}");
     let mut response = client
-        .get(model_url())
+        .get(&url)
         .send()
         .await
         .map_err(|error| format!("Could not reach the model host: {error}"))?;
+    eprintln!("[model] response: HTTP {} from {}", response.status(), response.url());
     if !response.status().is_success() {
         return Err(format!(
             "Model download failed with HTTP {} from {MODEL_SOURCE}.",
@@ -113,6 +132,7 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
     }
 
     let total = response.content_length().unwrap_or(MODEL_BYTES);
+    eprintln!("[model] expected total: {total} bytes (fallback {MODEL_BYTES})");
     let mut file = tokio::fs::File::create(&temporary)
         .await
         .map_err(|error| format!("Could not create the temporary model file: {error}"))?;
@@ -145,6 +165,7 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
             } else {
                 0
             };
+            eprintln!("[model] downloaded {downloaded}/{total} bytes ({percent}%)");
             let _ = app.emit(
                 "songs:import-stage",
                 format!("Downloading separation model... {percent}%"),
@@ -161,16 +182,20 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
     drop(file);
 
     let digest = format!("{:x}", hasher.finalize());
+    eprintln!("[model] verification: {downloaded}/{MODEL_BYTES} bytes, sha256={digest}");
     if downloaded != MODEL_BYTES || digest != MODEL_SHA256 {
+        eprintln!("[model] verification FAILED (expected sha256={MODEL_SHA256}, {MODEL_BYTES} bytes)");
         let _ = tokio::fs::remove_file(&temporary).await;
         return Err(format!(
             "The downloaded model failed verification (expected {MODEL_SHA256}, got {digest}, {downloaded} of {MODEL_BYTES} bytes)."
         ));
     }
 
+    eprintln!("[model] promoting {} -> {}", temporary.display(), target.display());
     tokio::fs::rename(&temporary, &target)
         .await
         .map_err(|error| format!("Could not install the model into the cache: {error}"))?;
+    eprintln!("[model] installed at {}", target.display());
     let _ = verified_path().set(target.clone());
     Ok(target)
 }
@@ -180,13 +205,17 @@ fn local_override() -> Option<PathBuf> {
 }
 
 async fn is_valid(path: &Path) -> bool {
+    eprintln!("[model] validating {}", path.display());
     let Ok(metadata) = tokio::fs::metadata(path).await else {
+        eprintln!("[model] validate: file missing");
         return false;
     };
     if !metadata.is_file() || metadata.len() != MODEL_BYTES {
+        eprintln!("[model] validate: not a file or size mismatch ({} bytes, expected {MODEL_BYTES})", metadata.len());
         return false;
     }
     let Ok(mut file) = tokio::fs::File::open(path).await else {
+        eprintln!("[model] validate: cannot open file");
         return false;
     };
     let mut hasher = Sha256::new();
@@ -194,14 +223,20 @@ async fn is_valid(path: &Path) -> bool {
     loop {
         let read = match file.read(&mut buffer).await {
             Ok(read) => read,
-            Err(_) => return false,
+            Err(error) => {
+                eprintln!("[model] validate: read failed: {error}");
+                return false;
+            }
         };
         if read == 0 {
             break;
         }
         hasher.update(&buffer[..read]);
     }
-    format!("{:x}", hasher.finalize()) == MODEL_SHA256
+    let digest = format!("{:x}", hasher.finalize());
+    let valid = digest == MODEL_SHA256;
+    eprintln!("[model] validate: sha256={digest} valid={valid}");
+    valid
 }
 
 /// `FileHandle::write` can perform a short write; loop until the chunk is gone.

@@ -39,6 +39,7 @@ function throttle<T extends unknown[]>(callback: (...arguments_: T) => void, int
 
 async function run(): Promise<void> {
   if (!parentPort) throw new Error('The separation worker requires a parent port.')
+  console.log(`[model] worker loading model: ${request.modelPath}`)
   const separator = await Separator.create({
     modelPath: request.modelPath,
     lowMemory: true,
