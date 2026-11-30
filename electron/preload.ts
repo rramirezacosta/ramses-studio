@@ -43,4 +43,5 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('updater:state', handler)
   },
   getSystemRam: () => ipcRenderer.invoke('system:ram'),
+  getStorageEstimate: () => ipcRenderer.invoke('system:storage-estimate'),
 })

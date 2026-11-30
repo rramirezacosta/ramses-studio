@@ -33,6 +33,25 @@ interface ConfirmData {
   action: () => Promise<void>
 }
 
+type StorageEstimate = { usage: number; quota: number }
+
+/** Browser quota is unavailable for some origins; fall back to the native estimate. */
+async function estimateStorage(): Promise<StorageEstimate | undefined> {
+  try {
+    const browser = await navigator.storage?.estimate?.()
+    if (browser?.quota) return { usage: browser.usage ?? 0, quota: browser.quota }
+  } catch {
+    // Try the native estimate below.
+  }
+  try {
+    const native = await window.api?.getStorageEstimate?.()
+    if (native?.quota) return native
+  } catch {
+    // Keep the previous value; the settings UI tolerates undefined.
+  }
+  return undefined
+}
+
 interface DialogsOverlayProps {
   renamingSong: Song | undefined
   renameArtist: string
@@ -242,8 +261,8 @@ export default function App() {
     void library.hydrate().then(() => useSyncStore.getState().init())
     // Ask Chromium to make storage durable so eviction pressure never drops songs.
     void navigator.storage?.persist?.()
-    void navigator.storage?.estimate?.().then((estimate) => {
-      if (estimate?.quota) setStorage({ usage: estimate.usage ?? 0, quota: estimate.quota })
+    void estimateStorage().then((estimate) => {
+      if (estimate) setStorage(estimate)
     })
     if (!window.api) {
       setError(t('electronBridgeError'))
@@ -405,8 +424,8 @@ export default function App() {
   // Refresh the storage estimate while Settings is open.
   useEffect(() => {
     if (!settingsOpen) return
-    void navigator.storage?.estimate?.().then((estimate) => {
-      if (estimate?.quota) setStorage({ usage: estimate.usage ?? 0, quota: estimate.quota })
+    void estimateStorage().then((estimate) => {
+      if (estimate) setStorage(estimate)
     })
   }, [settingsOpen])
 

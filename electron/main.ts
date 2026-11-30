@@ -1,4 +1,6 @@
 import { execFile as execFileCallback } from 'node:child_process'
+import { readdir, stat, statfs } from 'node:fs/promises'
+import type { Dirent } from 'node:fs'
 import { promisify } from 'node:util'
 import { app, BrowserWindow, ipcMain, Menu, shell, session } from 'electron'
 import { totalmem } from 'node:os'
@@ -48,8 +50,41 @@ async function getWindowButtonLayout(): Promise<WindowButtonLayout> {
   }
 }
 
+/** Sum file sizes under a directory without following symlinks. */
+async function directorySize(path: string): Promise<number> {
+  let entries: Dirent[]
+  try {
+    entries = await readdir(path, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  let total = 0
+  for (const entry of entries) {
+    const fullPath = join(path, entry.name)
+    if (entry.isDirectory()) {
+      total += await directorySize(fullPath)
+    } else if (entry.isFile()) {
+      try {
+        total += (await stat(fullPath)).size
+      } catch {
+        // Files can disappear while we are walking; ignore them.
+      }
+    }
+  }
+  return total
+}
+
+/** Fallback for navigator.storage.estimate(), which is unavailable for some origins. */
+async function storageEstimate(): Promise<{ usage: number; quota: number }> {
+  const root = app.getPath('userData')
+  const usage = await directorySize(root)
+  const { bsize, blocks } = await statfs(root)
+  return { usage, quota: Number(bsize) * Number(blocks) }
+}
+
 function registerSystemIpc() {
   ipcMain.handle('system:ram', () => totalmem())
+  ipcMain.handle('system:storage-estimate', () => storageEstimate())
 }
 
 function registerWindowIpc() {
