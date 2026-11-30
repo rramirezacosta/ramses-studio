@@ -1,12 +1,9 @@
 node_modules/
 dist/
-dist-electron/
-release/
 songs/
+release/
 src-tauri/target/
 src-tauri/gen/schemas/
-
-*.AppImage
 
 .env
 .env.*
