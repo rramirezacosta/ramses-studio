@@ -1731,6 +1731,16 @@ code {
   font-size: var(--text-xs);
   line-height: 1.6;
 }
+.model-download-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.model-download-progress .library-progress-label {
+  min-width: 40px;
+  text-align: right;
+}
 .settings-section {
   display: grid;
   gap: 8px;

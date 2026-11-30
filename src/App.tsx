@@ -97,7 +97,9 @@ interface DialogsOverlayProps {
   ramGb: number | undefined
   setRamWarning: (v: boolean) => void
   modelDownload: ModelStatus | undefined
+  modelDownloadProgress: number | undefined
   resolveModelDownload: (approved: boolean) => void
+  approveModelDownload: () => void
   exportOpen: boolean
   setExportOpen: (v: boolean) => void
   handleExportMix: () => void
@@ -113,7 +115,7 @@ const DialogsOverlay = memo(function DialogsOverlay({
   settingsOpen, storage, theme, setTheme, connectDrive, setSettingsOpen,
   aboutOpen, setAboutOpen,
   ramWarning, ramGb, setRamWarning,
-  modelDownload, resolveModelDownload,
+  modelDownload, modelDownloadProgress, resolveModelDownload, approveModelDownload,
   exportOpen, setExportOpen, handleExportMix, handleExportStems,
 }: DialogsOverlayProps) {
   return (
@@ -181,7 +183,8 @@ const DialogsOverlay = memo(function DialogsOverlay({
       {modelDownload && (
         <ModelDownloadDialog
           status={modelDownload}
-          onConfirm={() => resolveModelDownload(true)}
+          progress={modelDownloadProgress}
+          onConfirm={approveModelDownload}
           onCancel={() => resolveModelDownload(false)}
         />
       )}
@@ -262,10 +265,18 @@ export default function App() {
   const [ramWarning, setRamWarning] = useState(false)
   const [ramGb, setRamGb] = useState<number>()
   const [modelDownload, setModelDownload] = useState<ModelStatus>()
+  /** 0..1 while the approved model download streams, undefined before consent. */
+  const [modelDownloadProgress, setModelDownloadProgress] = useState<number>()
   const modelDownloadResolveRef = useRef<((approved: boolean) => void) | null>(null)
   const resolveModelDownload = useCallback((approved: boolean) => {
-    setModelDownload(undefined)
+    if (!approved) setModelDownload(undefined)
     modelDownloadResolveRef.current?.(approved)
+    modelDownloadResolveRef.current = null
+  }, [])
+  const approveModelDownload = useCallback(() => {
+    // Keep the consent popup open so it can host the download progress bar.
+    setModelDownloadProgress(0)
+    modelDownloadResolveRef.current?.(true)
     modelDownloadResolveRef.current = null
   }, [])
   const [libraryManageView, setLibraryManageView] = useState(false)
@@ -313,9 +324,13 @@ export default function App() {
       setImportStage(undefined)
     })
     const unsubscribeImportStage = window.api.onImportStage(setImportStage)
+    const unsubscribeModelProgress = window.api.onModelDownloadProgress((percent) => {
+      setModelDownloadProgress(Math.min(100, Math.max(0, percent)) / 100)
+    })
     return () => {
       unsubscribe()
       unsubscribeImportStage()
+      unsubscribeModelProgress()
       engine.destroy()
     }
   }, [engine])
@@ -608,6 +623,9 @@ export default function App() {
           if (controller.signal.aborted) return
           setError(t('modelDownloadFailed', { message: errorMessage(reason, t('unknownImportError')) }))
           return
+        } finally {
+          setModelDownload(undefined)
+          setModelDownloadProgress(undefined)
         }
       }
       setImportStage(t('decodingAudio'))
@@ -1116,7 +1134,9 @@ export default function App() {
         ramGb={ramGb}
         setRamWarning={setRamWarning}
         modelDownload={modelDownload}
+        modelDownloadProgress={modelDownloadProgress}
         resolveModelDownload={resolveModelDownload}
+        approveModelDownload={approveModelDownload}
         exportOpen={exportOpen}
         setExportOpen={setExportOpen}
         handleExportMix={handleExportMix}
