@@ -411,6 +411,10 @@ export default function App() {
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       if (importing) return
+      // When the URL input itself is focused, let the browser perform the
+      // normal paste; handling it here as well would duplicate the text.
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return
       const text = event.clipboardData?.getData('text')?.trim()
       if (text && /youtu\.?be/i.test(text)) {
         setYouTubeUrl(text)

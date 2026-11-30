@@ -53,6 +53,15 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
     }
   }, [menu])
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // If the context menu is open, Escape dismisses the menu instead of the dialog.
+      if (event.key === 'Escape' && !menu) onCancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menu, onCancel])
+
   // Adjust position so the menu stays inside the viewport
   useEffect(() => {
     if (!menu) return
@@ -116,9 +125,9 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
 
   return (
     <>
-    <div className="dialog-backdrop" role="presentation">
-      <form className="rename-dialog import-source-dialog" ref={formRef} onSubmit={(event) => { event.preventDefault(); onImportYouTube() }} role="dialog" aria-modal="true" aria-labelledby="import-source-title">
-        <div className="dialog-header"><h2 id="import-source-title">{t('importAudio')}</h2></div>
+    <div className="dialog-backdrop" role="presentation" onClick={onCancel}>
+      <form className="rename-dialog import-source-dialog" ref={formRef} onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); onImportYouTube() }} role="dialog" aria-modal="true" aria-labelledby="import-source-title">
+        <h2 id="import-source-title">{t('importAudio')}</h2>
         <p>{t('importAudioDescription')}</p>
         <button type="button" className="source-option" onClick={onImportLocal}>{t('chooseLocalFile')}</button>
         <div className="source-option-divider">{t('or')}</div>
