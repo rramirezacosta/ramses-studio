@@ -93,11 +93,14 @@ Create distributable bundles (written to `src-tauri/target/release/bundle/`):
 | Platform | Command | Output |
 | --- | --- | --- |
 | Linux | `make linux` | AppImage and RPM |
-| Windows | `make windows` | NSIS installer (build on Windows) |
+| Windows | `make windows` (on a Windows host) | NSIS installer |
 
-The equivalent npm commands are `npm run package:linux` and
-`npm run package:windows`. Tauri has no first-class Flatpak target; if you need
-one, wrap the Linux bundle with `flatpak-builder` as a separate step.
+Tauri bundles for the host OS only. On Linux or macOS, `make windows` exits with
+an error instead of silently building a Linux binary. The equivalent npm
+commands are `npm run package:linux` and `npm run package:windows`; CI builds
+the Windows installer on `windows-latest` when a `v*` tag is pushed. Tauri has no
+first-class Flatpak target; if you need one, wrap the Linux bundle with
+`flatpak-builder` as a separate step.
 
 The legacy Electron implementation is preserved on the `electron-legacy`
 branch for reference and maintenance; it is no longer built by this repository.
