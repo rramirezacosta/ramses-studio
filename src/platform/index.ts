@@ -1,6 +1,6 @@
 /**
- * Tauri implementation of the `window.api` bridge declared in
- * `src/types/electron.d.ts`. Importing this module for its side effects installs
+ * Native implementation of the `window.api` bridge declared in
+ * `src/types/platform.d.ts`. Importing this module for its side effects installs
  * the adapter before the renderer modules that read `window.api` are evaluated.
  *
  * Separation, YouTube and Drive run natively in Rust; the updater is still a
@@ -9,7 +9,7 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import type { DriveFileMeta, DriveUploadRequest, SeparationResult } from '../types/electron'
+import type { DriveFileMeta, DriveUploadRequest, SeparationResult } from '../types/platform'
 import type { StereoAudio, StemName } from '../components/stemsplitter/types'
 
 type WindowButton = 'minimize' | 'maximize' | 'close'

@@ -1,7 +1,7 @@
 import { CircleHelp, Cloud, CloudOff, Copy, Minus, Settings, Square, X } from 'lucide-react'
 import { memo, useEffect, useState } from 'react'
 import { useTranslation } from '../../i18n'
-import { isTauri } from '../../platform/tauri'
+import { isTauri } from '../../platform'
 import { UpdateIndicator } from './UpdateIndicator'
 
 type WindowButton = 'minimize' | 'maximize' | 'close'
@@ -91,10 +91,10 @@ export const TitleBar = memo(function TitleBar({ onOpenSettings, onOpenAbout, dr
       <div className="titlebar-window-controls">
         {hasLeftButtons ? leftControls.map(renderButton) : [settingsButton, aboutButton, driveButton].filter(Boolean)}
       </div>
-      {/* Electron drags via -webkit-app-region: drag; Tauri needs its own attribute.
+      {/* The native window needs an explicit drag region for the frameless titlebar.
           "deep" covers the child labels, while buttons still block dragging so the
           update indicator stays clickable. Tauri also handles double-click
-          maximize itself, so the React handler is Electron-only. */}
+          maximize itself, so the React handler stays in the renderer. */}
       <div
         className="titlebar-drag-region"
         data-tauri-drag-region="deep"

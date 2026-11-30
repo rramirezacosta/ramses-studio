@@ -267,7 +267,7 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    // The library lives in IndexedDB and hydrates regardless of the Electron
+    // The library lives in IndexedDB and hydrates regardless of the native
     // bridge; only import/separation features depend on the bridge.
     void library.hydrate().then(() => useSyncStore.getState().init())
     // Ask Chromium to make storage durable so eviction pressure never drops songs.
@@ -276,7 +276,7 @@ export default function App() {
       if (estimate) setStorage(estimate)
     })
     if (!window.api) {
-      setError(t('electronBridgeError'))
+      setError(t('bridgeError'))
       return
     }
     // Check system RAM and warn if below 7 GB
@@ -288,7 +288,7 @@ export default function App() {
         setRamWarning(true)
       }
     }).catch(() => {
-      // Non-Electron environments skip the check silently
+      // Non-native environments skip the check silently
     })
     const unsubscribe = window.api.onImportProgress(({ progress }) => {
       setImportProgress(progress)

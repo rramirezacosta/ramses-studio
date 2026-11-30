@@ -1,6 +1,6 @@
 // Install the Tauri bridge before any module that reads window.api at load time.
-// In Electron this module is a no-op (the preload script provides the API).
-import './platform/tauri'
+// No-op outside the native shell, where no platform bridge exists.
+import './platform'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
