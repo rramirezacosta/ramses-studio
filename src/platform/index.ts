@@ -142,6 +142,8 @@ if (isTauri) {
     onImportProgress: (listener: (progress: ImportProgress) => void) =>
       subscribe<ImportProgress>('songs:import-progress', listener),
     onImportStage: (listener: (stage: string) => void) => subscribe<string>('songs:import-stage', listener),
+    onModelDownloadProgress: (listener: (percent: number) => void) =>
+      subscribe<number>('model:download-progress', listener),
     onUpdaterState: (listener: (state: UpdaterState) => void) => subscribe<UpdaterState>('updater:state', listener),
     getSystemRam: () => invoke<number>('system_ram'),
     getStorageEstimate: () => invoke<{ usage: number; quota: number }>('get_storage_estimate'),

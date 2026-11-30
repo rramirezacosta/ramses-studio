@@ -60,6 +60,7 @@ declare global {
       driveDelete: (fileId: string) => Promise<void>
       onImportProgress: (listener: (progress: { progress: number; currentSegment: number; totalSegments: number }) => void) => () => void
       onImportStage: (listener: (stage: string) => void) => () => void
+      onModelDownloadProgress: (listener: (percent: number) => void) => () => void
       getWindowButtonLayout: () => Promise<{ left: WindowButton[]; right: WindowButton[] }>
       minimizeWindow: () => Promise<void>
       toggleWindowMaximize: () => Promise<boolean>

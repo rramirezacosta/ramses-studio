@@ -217,6 +217,9 @@ pub async fn ensure_model(app: &tauri::AppHandle, cancelled: &AtomicBool) -> Res
                 0
             };
             eprintln!("[model] downloaded {downloaded}/{total} bytes ({percent}%)");
+            // Numeric progress for the consent popup, which stays open while the
+            // model is downloaded. The stage event remains for the import banner.
+            let _ = app.emit("model:download-progress", percent);
             let _ = app.emit(
                 "songs:import-stage",
                 format!("Downloading separation model... {percent}%"),
