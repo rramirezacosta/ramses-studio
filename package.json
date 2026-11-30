@@ -70,10 +70,6 @@
     ],
     "extraResources": [
       {
-        "from": "src/components/stemsplitter/htdemucs_6s.onnx",
-        "to": "models/htdemucs_6s.onnx"
-      },
-      {
         "from": "build/icons/app_512.png",
         "to": "icons/app_512.png"
       }

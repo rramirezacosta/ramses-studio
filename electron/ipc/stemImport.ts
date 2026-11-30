@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { app, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 
 import { SIX_STEM_NAMES } from '../../src/components/stemsplitter/constants'
+import { downloadModel, MODEL_BYTES, MODEL_SHA256, MODEL_URL } from '../../src/components/stemsplitter/model/downloader'
 import { YoutubeIE } from '../../src/components/youtube/extractor/youtube.js'
 import { selectFormats, sortFormats } from '../../src/components/youtube/format.js'
 import { downloadFile } from '../../src/components/youtube/downloader.js'
@@ -14,9 +15,34 @@ import type { SeparateWorkerData, SeparateWorkerMessage } from '../separation-wo
 import type { StereoAudio, StemName } from '../../src/components/stemsplitter/types'
 
 const moduleDirectory = dirname(fileURLToPath(import.meta.url))
-const nativeModelPath = () => app.isPackaged
-  ? join(process.resourcesPath, 'models', 'htdemucs_6s.onnx')
-  : join(app.getAppPath(), 'src', 'components', 'stemsplitter', 'htdemucs_6s.onnx')
+
+/** Cancellable in-flight model download, if any. */
+let activeModelDownload: AbortController | null = null
+
+async function nativeModelPath(event: IpcMainInvokeEvent): Promise<string> {
+  // Development/offline override, same as the Tauri backend.
+  if (process.env.RAMSES_MODEL_PATH) return process.env.RAMSES_MODEL_PATH
+  const controller = new AbortController()
+  activeModelDownload = controller
+  let lastReport = 0
+  try {
+    return await downloadModel({
+      url: MODEL_URL,
+      sha256: MODEL_SHA256,
+      expectedBytes: MODEL_BYTES,
+      signal: controller.signal,
+      onProgress: (downloaded: number, total: number) => {
+        const now = Date.now()
+        if (now - lastReport < 250) return
+        lastReport = now
+        const percent = total ? Math.round((downloaded / total) * 100) : 0
+        notifyImportStage(event, `Downloading separation model... ${Math.min(percent, 100)}%`)
+      },
+    })
+  } finally {
+    activeModelDownload = null
+  }
+}
 
 /** Raw separation output is handed to the renderer one stem at a time for WASM encoding. */
 const pendingStems = new Map<string, Map<StemName, Uint8Array>>()
@@ -204,6 +230,9 @@ export function cancelActiveImport() {
   if (activeSeparationWorker) {
     try { activeSeparationWorker.postMessage({ type: 'cancel' }) } catch { /* ignore */ }
   }
+  if (activeModelDownload) {
+    try { activeModelDownload.abort() } catch { /* ignore */ }
+  }
 }
 
 export function registerStemImportIpc() {
@@ -247,15 +276,10 @@ export function registerStemImportIpc() {
   })
 
   // Separation stays in the native worker (ONNX), but its raw WAV output is handed
-  // back to the renderer for MP3 encoding with the bundled WASM FFmpeg.
+  // back to the renderer for MP3 encoding with the JavaScript LAME worker.
   ipcMain.handle('songs:separate-native', async (event, audio: unknown): Promise<{ jobId: string; stems: StemName[] }> => {
     assertStereoAudio(audio)
-    const model = nativeModelPath()
-    try {
-      await stat(model)
-    } catch {
-      throw new Error('The native StemSplitter model is missing from this application.')
-    }
+    const model = await nativeModelPath(event)
     notifyImportStage(event, 'Loading model...')
     const wavs = await runSeparationWorker(event, model, audio)
     const jobId = randomUUID()
