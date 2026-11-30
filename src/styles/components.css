@@ -1717,6 +1717,20 @@ code {
   font-size: var(--text-sm);
   line-height: 1.55;
 }
+.model-download-dialog {
+  width: min(470px, 100%);
+}
+.model-download-dialog p {
+  overflow-wrap: anywhere;
+}
+.model-download-dialog .model-download-disclaimer {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(209, 214, 255, 0.14);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
 .settings-section {
   display: grid;
   gap: 8px;

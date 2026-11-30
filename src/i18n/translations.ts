@@ -110,6 +110,11 @@ export const en = {
   readingLibraryFailed: 'Could not read the song library: {message}',
   ramWarningTitle: 'Low RAM Warning',
   ramWarningBody: 'This application performs best with 64 GB of RAM for AI stem separation. Your system has {ram} GB. Processing may be slow or fail.',
+  modelDownloadTitle: 'AI model required',
+  modelDownloadBody: 'The AI model used to split stems is not installed. It will be downloaded from {source} ({size}), needs an internet connection, and is cached locally for future imports.',
+  modelDownloadDisclaimer: 'License notice: the weights are a third-party artifact from {source}. Ramses Studio does not redistribute or relicense them. The uploader declares the ONNX export MIT-licensed, but the original HTDemucs weights were described by their maintainer as outside the MIT license and intended for scientific use, and the training data includes MUSDB18-HQ, which carries non-commercial terms. Review those terms before commercial use. The download is pinned to a fixed revision and verified with SHA-256.',
+  modelDownloadConfirm: 'Download model ({size})',
+  modelDownloadFailed: 'Could not download the AI model: {message}',
   unknownLibraryError: 'Unknown library error',
   loadSongFailed: 'Could not load "{name}": {message}',
   unknownAudioLoadingError: 'Unknown audio loading error',
@@ -359,6 +364,11 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'Licenciado bajo la Licencia Pública General de GNU v3.',
   ramWarningTitle: 'Advertencia de RAM baja',
   ramWarningBody: 'Esta aplicación funciona mejor con 64 GB de RAM para la separación de pistas con IA. Tu sistema tiene {ram} GB. El procesamiento puede ser lento o fallar.',
+  modelDownloadTitle: 'Modelo de IA requerido',
+  modelDownloadBody: 'El modelo de IA usado para separar pistas no está instalado. Se descargará desde {source} ({size}), requiere conexión a internet y se guarda localmente para futuras importaciones.',
+  modelDownloadDisclaimer: 'Aviso de licencia: los pesos son un artefacto de terceros de {source}. Ramses Studio no los redistribuye ni relicencia. El publicador declara la exportación ONNX con licencia MIT, pero el mantenedor original describió los pesos HTDemucs como ajenos a la licencia MIT y destinados a uso científico, y los datos de entrenamiento incluyen MUSDB18-HQ, que tiene términos no comerciales. Revisa esos términos antes de uso comercial. La descarga está fijada a una revisión concreta y se verifica con SHA-256.',
+  modelDownloadConfirm: 'Descargar modelo ({size})',
+  modelDownloadFailed: 'No se pudo descargar el modelo de IA: {message}',
   selectAll: 'Seleccionar todo'
 }
 
@@ -516,6 +526,11 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'Licenciado sob a Licença Pública Geral GNU v3.',
   ramWarningTitle: 'Aviso de RAM Baixo',
   ramWarningBody: 'Este aplicativo funciona melhor com 64 GB de RAM para separação de faixas com IA. Seu sistema tem {ram} GB. O processamento pode ser lento ou falhar.',
+  modelDownloadTitle: 'Modelo de IA necessário',
+  modelDownloadBody: 'O modelo de IA usado para separar faixas não está instalado. Ele será baixado de {source} ({size}), requer conexão com a internet e é armazenado localmente para importações futuras.',
+  modelDownloadDisclaimer: 'Aviso de licença: os pesos são um artefato de terceiros de {source}. O Ramses Studio não os redistribui nem relicencia. O publicador declara a exportação ONNX como MIT, mas o mantenedor original descreveu os pesos HTDemucs como fora da licença MIT e destinados a uso científico, e os dados de treinamento incluem MUSDB18-HQ, que tem termos não comerciais. Revise esses termos antes de uso comercial. O download é fixado em uma revisão específica e verificado com SHA-256.',
+  modelDownloadConfirm: 'Baixar modelo ({size})',
+  modelDownloadFailed: 'Não foi possível baixar o modelo de IA: {message}',
   selectAll: 'Selecionar tudo'
 }
 
@@ -673,6 +688,11 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'Лицензия GNU GPL v3.',
   ramWarningTitle: 'Предупреждение: мало оперативной памяти',
   ramWarningBody: 'Это приложение работает лучше с 64 ГБ оперативной памяти для разделения стемов с помощью ИИ. В вашей системе {ram} ГБ. Обработка может быть медленной или завершиться ошибкой.',
+  modelDownloadTitle: 'Требуется модель ИИ',
+  modelDownloadBody: 'Модель ИИ для разделения стемов не установлена. Она будет загружена с {source} ({size}), требуется доступ в интернет, и она сохранится локально для будущих импортов.',
+  modelDownloadDisclaimer: 'Уведомление о лицензии: веса — сторонний артефакт из {source}. Ramses Studio не распространяет и не перелицензирует их. Автор публикации заявляет, что экспорт ONNX имеет лицензию MIT, но оригинальный автор описал веса HTDemucs как не относящиеся к MIT и предназначенные для научного использования, а обучающие данные включают MUSDB18-HQ с некоммерческими условиями. Изучите эти условия перед коммерческим использованием. Загрузка привязана к фиксированной ревизии и проверяется с помощью SHA-256.',
+  modelDownloadConfirm: 'Скачать модель ({size})',
+  modelDownloadFailed: 'Не удалось загрузить модель ИИ: {message}',
   selectAll: 'Выделить всё'
 }
 
@@ -829,6 +849,11 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'GNU General Public License v3 の下でライセンスされています。',
   ramWarningTitle: 'RAM不足の警告',
   ramWarningBody: 'AIステム分離には64 GBのRAMが必要です。お使いのシステムは{ram} GBです。処理が遅くなるか失敗する可能性があります。',
+  modelDownloadTitle: 'AIモデルが必要です',
+  modelDownloadBody: 'ステム分離に使うAIモデルがインストールされていません。{source} からダウンロードします（{size}）。インターネット接続が必要で、今後の読み込みのためローカルに保存されます。',
+  modelDownloadDisclaimer: 'ライセンスに関する注意: 重みは {source} のサードパーティ製モデルです。Ramses Studio は再配布も再ライセンスも行いません。公開者は ONNX エクスポートを MIT ライセンスと表明していますが、元の HTDemucs の重みは保守者により MIT の対象外で科学研究用と説明されており、学習データには非商用条件のある MUSDB18-HQ が含まれています。商用利用前にこれらの条件を確認してください。ダウンロードは固定リビジョンに紐づき、SHA-256 で検証されます。',
+  modelDownloadConfirm: 'モデルをダウンロード ({size})',
+  modelDownloadFailed: 'AIモデルをダウンロードできませんでした: {message}',
   selectAll: 'すべて選択'
 }
 
@@ -985,6 +1010,11 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'GNU General Public License v3에 따라 라이선스가 부여됩니다.',
   ramWarningTitle: 'RAM 부족 경고',
   ramWarningBody: 'AI 스템 분리를 위해 64 GB의 RAM이 필요합니다. 시스템에는 {ram} GB가 있습니다. 처리가 느리거나 실패할 수 있습니다.',
+  modelDownloadTitle: 'AI 모델이 필요합니다',
+  modelDownloadBody: '스템 분리에 사용되는 AI 모델이 설치되지 않았습니다. {source}에서 다운로드하며({size}) 인터넷 연결이 필요하고 이후 가져오기를 위해 로컬에 저장됩니다.',
+  modelDownloadDisclaimer: '라이선스 고지: 가중치는 {source}의 서드파티 모델입니다. Ramses Studio는 이를 재배포하거나 재라이선스하지 않습니다. 업로더는 ONNX 내보내기를 MIT 라이선스로 명시했지만, 원본 HTDemucs 가중치는 유지보수자가 MIT 라이선스 밖이며 과학적 사용을 위해 의도되었다고 설명했고, 학습 데이터에는 비상업적 조건이 있는 MUSDB18-HQ가 포함되어 있습니다. 상업적 사용 전에 해당 조건을 검토하십시오. 다운로드는 고정 리비전에 고정되며 SHA-256으로 검증됩니다.',
+  modelDownloadConfirm: '모델 다운로드 ({size})',
+  modelDownloadFailed: 'AI 모델을 다운로드할 수 없습니다: {message}',
   selectAll: '모두 선택'
 }
 
@@ -1142,6 +1172,11 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'Sous licence GNU General Public License v3.',
   ramWarningTitle: 'Avertissement : mémoire RAM insuffisante',
   ramWarningBody: 'Cette application fonctionne mieux avec 64 Go de RAM pour la séparation des pistes par IA. Votre système dispose de {ram} Go. Le traitement peut être lent ou échouer.',
+  modelDownloadTitle: 'Modèle IA requis',
+  modelDownloadBody: 'Le modèle IA utilisé pour séparer les pistes n\'est pas installé. Il sera téléchargé depuis {source} ({size}), nécessite une connexion Internet et sera conservé localement pour les prochains imports.',
+  modelDownloadDisclaimer: 'Avis de licence : les poids proviennent d\'un modèle tiers, {source}. Ramses Studio ne les redistribue pas et ne les relicencie pas. L\'auteur du dépôt déclare l\'export ONNX sous licence MIT, mais le mainteneur d\'origine a indiqué que les poids HTDemucs étaient hors du cadre MIT et destinés à un usage scientifique ; les données d\'entraînement comprennent MUSDB18-HQ, soumis à des conditions non commerciales. Vérifiez ces conditions avant toute utilisation commerciale. Le téléchargement est épinglé à une révision fixe et vérifié par SHA-256.',
+  modelDownloadConfirm: 'Télécharger le modèle ({size})',
+  modelDownloadFailed: 'Impossible de télécharger le modèle IA : {message}',
   selectAll: 'Tout sélectionner'
 }
 
@@ -1299,6 +1334,11 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: '根据 GNU General Public License v3 授权。',
   ramWarningTitle: '内存不足警告',
   ramWarningBody: 'AI 音轨分离需要 64 GB 内存才能正常运行。您的系统有 {ram} GB。处理可能会变慢或失败。',
+  modelDownloadTitle: '需要 AI 模型',
+  modelDownloadBody: '用于分离音轨的 AI 模型尚未安装。它将从 {source} 下载（{size}），需要联网，并会缓存在本地供以后导入使用。',
+  modelDownloadDisclaimer: '许可证声明：模型权重来自第三方 {source}。Ramses Studio 不重新分发也不重新授权这些权重。上传者声明 ONNX 导出采用 MIT 许可证，但原 HTDemucs 权重的维护者表示其不属于 MIT 许可证且用于科研目的，训练数据包含带有非商业条款的 MUSDB18-HQ。商业使用前请查看这些条款。下载固定到特定修订版本并通过 SHA-256 校验。',
+  modelDownloadConfirm: '下载模型（{size}）',
+  modelDownloadFailed: '无法下载 AI 模型：{message}',
   selectAll: '全选'
 }
 
@@ -1456,6 +1496,11 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'Lizenziert unter der GNU General Public License v3.',
   ramWarningTitle: 'Niedriger RAM-Speicher',
   ramWarningBody: 'Diese Anwendung funktioniert am besten mit 64 GB RAM für die KI-Stem-Trennung. Ihr System hat {ram} GB. Die Verarbeitung kann langsam sein oder fehlschlagen.',
+  modelDownloadTitle: 'KI-Modell erforderlich',
+  modelDownloadBody: 'Das für die Stem-Trennung verwendete KI-Modell ist nicht installiert. Es wird von {source} heruntergeladen ({size}), benötigt eine Internetverbindung und wird lokal für künftige Importe zwischengespeichert.',
+  modelDownloadDisclaimer: 'Lizenzhinweis: Die Gewichte stammen von einem Drittanbieter-Modell unter {source}. Ramses Studio verteilt sie nicht weiter und erteilt keine neue Lizenz. Der Veröffentlicher erklärt den ONNX-Export als MIT-lizenziert, jedoch beschrieb der ursprüngliche Maintainer die HTDemucs-Gewichte als nicht unter MIT fallend und für wissenschaftliche Nutzung vorgesehen; die Trainingsdaten enthalten MUSDB18-HQ mit nichtkommerziellen Bedingungen. Prüfen Sie diese Bedingungen vor kommerzieller Nutzung. Der Download ist an eine feste Revision gebunden und wird per SHA-256 verifiziert.',
+  modelDownloadConfirm: 'Modell herunterladen ({size})',
+  modelDownloadFailed: 'KI-Modell konnte nicht heruntergeladen werden: {message}',
   selectAll: 'Alles auswählen'
 }
 
@@ -1613,5 +1658,10 @@ export const eo: Partial<Record<keyof typeof en, string>> = {
   aboutLicense: 'Licencita sub la GNU General Public License v3.',
   ramWarningTitle: 'Malalta RAM-averto',
   ramWarningBody: 'Ĉi tiu aplikaĵo funkcias plej bone kun 64 GB da RAM por AI-stem-disigo. Via sistemo havas {ram} GB. Prilaborado povas esti malrapida aŭ malsukcesi.',
+  modelDownloadTitle: 'AI-modelo necesas',
+  modelDownloadBody: 'La AI-modelo uzata por disigi trakojn ne estas instalita. Ĝi elŝutiĝos el {source} ({size}), bezonas interretan konekton kaj estas konservata loke por estontaj importoj.',
+  modelDownloadDisclaimer: 'Licenca avizo: la pezoj estas triaparta modelo de {source}. Ramses Studio ne redistribuas nek relikencias ilin. La eldonisto deklaras la ONNX-eksporton MIT-licencita, sed la origina prizorganto priskribis la HTDemucs-pezojn kiel ekster MIT kaj celitajn por scienca uzo, kaj la trejnaj datumoj inkluzivas MUSDB18-HQ kun nekomercaj kondiĉoj. Kontrolu tiujn kondiĉojn antaŭ komerca uzo. La elŝuto estas fiksita al revizio kaj kontrolita per SHA-256.',
+  modelDownloadConfirm: 'Elŝuti modelon ({size})',
+  modelDownloadFailed: 'Ne povis elŝuti la AI-modelon: {message}',
   selectAll: 'Elekti ĉiujn'
 }

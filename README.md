@@ -39,8 +39,11 @@ app downloads `htdemucs_6s.onnx` from
 pinned to git revision `52c122c298c21fb0c74e7f04fe6e5d9c1f6dceef` and verified
 against SHA-256 `48f8e84945579f8ab340e083339e9221e03785dbe733a52c388200b6d3ca779a`
 before it is cached in a local app cache directory. Progress is shown in the
-import status; subsequent imports use the cached copy. For offline or
-development use, set `RAMSES_MODEL_PATH` to a local copy of the model.
+import status; subsequent imports use the cached copy. The first import shows a
+consent popup before any transfer, stating the download size (~246 MB), the
+source, and the license terms summarized below; declining cancels that import.
+For offline or development use, set `RAMSES_MODEL_PATH` to a local copy of the
+model — no download or popup is needed in that case.
 
 The HTDemucs architecture and code are by Rouard, Massa, and Défossez
 ([paper](https://arxiv.org/abs/2301.02132), [upstream](https://github.com/facebookresearch/demucs)).

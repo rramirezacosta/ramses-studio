@@ -21,10 +21,11 @@ import { useSyncStore } from './store/useSyncStore'
 import { parseSongName, songDisplayName, songFolderName, songNameFromSource } from './utils/songName'
 import appIcon from './assets/app_512.png'
 import type { Song, TrackState } from './types/audio'
+import type { ModelStatus } from './types/platform'
 import type { StemName, StereoAudio } from './components/stemsplitter/types'
 import {
   RenameDialog, ConfirmDialog, DuplicateDialog, ImportDialog, SettingsDialog,
-  ConflictDialog, AboutDialog, RamWarningDialog, ExportPopup,
+  ConflictDialog, AboutDialog, RamWarningDialog, ModelDownloadDialog, ExportPopup,
 } from './components/dialogs'
 
 interface ConfirmData {
@@ -95,6 +96,8 @@ interface DialogsOverlayProps {
   ramWarning: boolean
   ramGb: number | undefined
   setRamWarning: (v: boolean) => void
+  modelDownload: ModelStatus | undefined
+  resolveModelDownload: (approved: boolean) => void
   exportOpen: boolean
   setExportOpen: (v: boolean) => void
   handleExportMix: () => void
@@ -110,6 +113,7 @@ const DialogsOverlay = memo(function DialogsOverlay({
   settingsOpen, storage, theme, setTheme, connectDrive, setSettingsOpen,
   aboutOpen, setAboutOpen,
   ramWarning, ramGb, setRamWarning,
+  modelDownload, resolveModelDownload,
   exportOpen, setExportOpen, handleExportMix, handleExportStems,
 }: DialogsOverlayProps) {
   return (
@@ -173,6 +177,13 @@ const DialogsOverlay = memo(function DialogsOverlay({
       )}
       {ramWarning && (
         <RamWarningDialog ramGb={ramGb} onClose={() => setRamWarning(false)} />
+      )}
+      {modelDownload && (
+        <ModelDownloadDialog
+          status={modelDownload}
+          onConfirm={() => resolveModelDownload(true)}
+          onCancel={() => resolveModelDownload(false)}
+        />
       )}
     </>
   )
@@ -250,6 +261,13 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false)
   const [ramWarning, setRamWarning] = useState(false)
   const [ramGb, setRamGb] = useState<number>()
+  const [modelDownload, setModelDownload] = useState<ModelStatus>()
+  const modelDownloadResolveRef = useRef<((approved: boolean) => void) | null>(null)
+  const resolveModelDownload = useCallback((approved: boolean) => {
+    setModelDownload(undefined)
+    modelDownloadResolveRef.current?.(approved)
+    modelDownloadResolveRef.current = null
+  }, [])
   const [libraryManageView, setLibraryManageView] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(loadStoredTheme)
 
@@ -577,6 +595,21 @@ export default function App() {
         if (decision === 'replace') await library.deleteSong(name)
         else name = library.uniqueName(name)
       }
+      // The ONNX weights are fetched on demand. Ask for consent before any
+      // transfer; declining aborts the import without surfacing an error.
+      const modelStatus = await window.api.modelStatus()
+      if (!modelStatus.installed) {
+        setModelDownload(modelStatus)
+        const approved = await new Promise<boolean>((resolve) => { modelDownloadResolveRef.current = resolve })
+        if (!approved || controller.signal.aborted) return
+        try {
+          await window.api.downloadModel()
+        } catch (reason) {
+          if (controller.signal.aborted) return
+          setError(t('modelDownloadFailed', { message: errorMessage(reason, t('unknownImportError')) }))
+          return
+        }
+      }
       setImportStage(t('decodingAudio'))
       const buffer = await window.api.readFileBuffer(prepared.sourceName)
       const audio = await decodeAudio(buffer, controller.signal)
@@ -634,8 +667,10 @@ export default function App() {
     if (cancelling) return
     setCancelling(true)
     importAbortRef.current?.abort()
+    // If the consent dialog is open, dismiss it so importSong's await settles.
+    resolveModelDownload(false)
     void window.api.cancelImport?.()
-  }, [cancelling])
+  }, [cancelling, resolveModelDownload])
 
   const importLocalFile = () => {
     setImportSourceOpen(false)
@@ -1080,6 +1115,8 @@ export default function App() {
         ramWarning={ramWarning}
         ramGb={ramGb}
         setRamWarning={setRamWarning}
+        modelDownload={modelDownload}
+        resolveModelDownload={resolveModelDownload}
         exportOpen={exportOpen}
         setExportOpen={setExportOpen}
         handleExportMix={handleExportMix}
