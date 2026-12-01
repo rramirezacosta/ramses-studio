@@ -31,6 +31,7 @@ import {
 interface ConfirmData {
   title: string
   body: string
+  confirmLabel?: string
   action: () => Promise<void>
 }
 
@@ -133,14 +134,6 @@ const DialogsOverlay = memo(function DialogsOverlay({
           onCancel={() => setRenamingSong(undefined)}
         />
       )}
-      {confirmDialog && (
-        <ConfirmDialog
-          title={confirmDialog.title}
-          body={confirmDialog.body}
-          onConfirm={() => { const dialog = confirmDialog; setConfirmDialog(undefined); void dialog.action() }}
-          onCancel={() => setConfirmDialog(undefined)}
-        />
-      )}
       {duplicateSong && (
         <DuplicateDialog
           displayName={duplicateSong.display}
@@ -186,6 +179,15 @@ const DialogsOverlay = memo(function DialogsOverlay({
           progress={modelDownloadProgress}
           onConfirm={approveModelDownload}
           onCancel={() => resolveModelDownload(false)}
+        />
+      )}
+      {confirmDialog && (
+        <ConfirmDialog
+          title={confirmDialog.title}
+          body={confirmDialog.body}
+          confirmLabel={confirmDialog.confirmLabel}
+          onConfirm={() => { const dialog = confirmDialog; setConfirmDialog(undefined); void dialog.action() }}
+          onCancel={() => setConfirmDialog(undefined)}
         />
       )}
     </>
@@ -712,7 +714,7 @@ export default function App() {
     }
   }, [library, selectSong, t, ensureModelAvailable])
 
-  const cancelImport = useCallback(() => {
+  const abortImport = useCallback(() => {
     if (cancelling) return
     setCancelling(true)
     importAbortRef.current?.abort()
@@ -720,6 +722,16 @@ export default function App() {
     resolveModelDownload(false)
     void window.api.cancelImport?.()
   }, [cancelling, resolveModelDownload])
+
+  const cancelImport = useCallback(() => {
+    if (!importing || cancelling) return
+    setConfirmDialog({
+      title: t('cancelImportTitle'),
+      body: t('cancelImportBody'),
+      confirmLabel: t('cancelImportConfirm'),
+      action: async () => abortImport(),
+    })
+  }, [abortImport, cancelling, importing, t])
 
   const importLocalFile = () => {
     setImportSourceOpen(false)

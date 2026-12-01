@@ -5,14 +5,16 @@ import { useDialogFocusTrap } from "../../hooks/useDialogFocusTrap";
 interface ConfirmDialogProps {
   title: string;
   body: string;
+  confirmLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** Generic confirmation modal with a title, body text, and cancel/delete actions. */
+/** Generic confirmation modal with a title, body text, and confirm/cancel actions. */
 export function ConfirmDialog({
   title,
   body,
+  confirmLabel,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -45,7 +47,7 @@ export function ConfirmDialog({
             className="primary-button danger"
             onClick={onConfirm}
           >
-            {t("delete")}
+            {confirmLabel ?? t("delete")}
           </button>
         </div>
       </div>
