@@ -27,6 +27,7 @@ import {
   RenameDialog, ConfirmDialog, DuplicateDialog, ImportDialog, SettingsDialog,
   ConflictDialog, AboutDialog, RamWarningDialog, ModelDownloadDialog, ExportPopup,
 } from './components/dialogs'
+import type { YouTubeUrlError } from './utils/youtubeUrl'
 
 interface ConfirmData {
   title: string
@@ -65,6 +66,14 @@ function errorMessage(reason: unknown, fallback: string): string {
   return fallback
 }
 
+function youtubeUrlValidationError(reason: unknown): YouTubeUrlError | undefined {
+  switch (errorMessage(reason, '')) {
+    case 'Enter a valid YouTube URL.': return 'invalidYouTubeUrl'
+    case 'Enter a YouTube URL.': return 'notYouTubeUrl'
+    case 'Only single YouTube videos are supported.': return 'unsupportedYouTubePlaylist'
+  }
+}
+
 interface DialogsOverlayProps {
   renamingSong: Song | undefined
   renameArtist: string
@@ -82,7 +91,10 @@ interface DialogsOverlayProps {
   setConflictName: (v: string | undefined) => void
   importSourceOpen: boolean
   youTubeUrl: string
+  youTubeUrlError: YouTubeUrlError | undefined
+  importing: boolean
   setYouTubeUrl: (v: string) => void
+  setYouTubeUrlError: (v: YouTubeUrlError | undefined) => void
   importLocalFile: () => void
   importYouTubeAudio: () => void
   setImportSourceOpen: (v: boolean) => void
@@ -112,7 +124,7 @@ const DialogsOverlay = memo(function DialogsOverlay({
   confirmDialog, setConfirmDialog,
   duplicateSong, setDuplicateSong, resolveDuplicate,
   conflictName, setConflictName,
-  importSourceOpen, youTubeUrl, setYouTubeUrl, importLocalFile, importYouTubeAudio, setImportSourceOpen,
+  importSourceOpen, youTubeUrl, youTubeUrlError, importing, setYouTubeUrl, setYouTubeUrlError, importLocalFile, importYouTubeAudio, setImportSourceOpen,
   settingsOpen, storage, theme, setTheme, connectDrive, setSettingsOpen,
   aboutOpen, setAboutOpen,
   ramWarning, ramGb, setRamWarning,
@@ -153,9 +165,14 @@ const DialogsOverlay = memo(function DialogsOverlay({
         <ImportDialog
           youTubeUrl={youTubeUrl}
           onYouTubeUrlChange={setYouTubeUrl}
+          youTubeUrlError={youTubeUrlError}
+          onYouTubeUrlErrorChange={setYouTubeUrlError}
+          youTubePreparing={importing}
           onImportLocal={importLocalFile}
           onImportYouTube={importYouTubeAudio}
-          onCancel={() => setImportSourceOpen(false)}
+          onCancel={() => {
+            if (!importing) setImportSourceOpen(false)
+          }}
         />
       )}
       {settingsOpen && (
@@ -245,6 +262,7 @@ export default function App() {
   const importAbortRef = useRef<AbortController | null>(null)
   const [importSourceOpen, setImportSourceOpen] = useState(false)
   const [youTubeUrl, setYouTubeUrl] = useState('')
+  const [youTubeUrlError, setYouTubeUrlError] = useState<YouTubeUrlError>()
   const [renamingSong, setRenamingSong] = useState<Song>()
   const [renameArtist, setRenameArtist] = useState('')
   const [renameTitle, setRenameTitle] = useState('')
@@ -637,7 +655,11 @@ export default function App() {
     setTransport({ masterVolume })
   }, [engine, setTransport])
 
-  const importSong = useCallback(async (prepareImport: () => Promise<{ sourceName: string; thumbnailPath?: string } | null>) => {
+  const importSong = useCallback(async (
+    prepareImport: () => Promise<{ sourceName: string; thumbnailPath?: string } | null>,
+    onPrepared?: () => void,
+    onPrepareError?: (reason: unknown) => boolean,
+  ) => {
     const controller = new AbortController()
     importAbortRef.current = controller
     let jobId: string | undefined
@@ -646,8 +668,15 @@ export default function App() {
     setImportStage(undefined)
     setError(undefined)
     try {
-      const prepared = await prepareImport()
+      let prepared: { sourceName: string; thumbnailPath?: string } | null
+      try {
+        prepared = await prepareImport()
+      } catch (reason) {
+        if (onPrepareError?.(reason)) return
+        throw reason
+      }
       if (!prepared || controller.signal.aborted) return
+      onPrepared?.()
       // Re-importing an existing song gets a prompt: replace the old copy or keep both,
       // so a double import never silently creates surprise duplicates.
       let name = songNameFromSource(prepared.sourceName)
@@ -734,15 +763,29 @@ export default function App() {
   }, [abortImport, cancelling, importing, t])
 
   const importLocalFile = () => {
+    setYouTubeUrlError(undefined)
     setImportSourceOpen(false)
     void importSong(() => window.api.prepareImport())
   }
 
   const importYouTubeAudio = () => {
+    if (importAbortRef.current) return
     const url = youTubeUrl.trim()
     if (!url) return
-    setImportSourceOpen(false)
-    void importSong(() => window.api.prepareYouTubeImport(url))
+    setYouTubeUrlError(undefined)
+    void importSong(
+      () => window.api.prepareYouTubeImport(url),
+      () => setImportSourceOpen(false),
+      (reason) => {
+        const validationError = youtubeUrlValidationError(reason)
+        if (validationError) {
+          setYouTubeUrlError(validationError)
+          return true
+        }
+        setImportSourceOpen(false)
+        return false
+      },
+    )
   }
 
   const downloadAllRemote = useCallback(() => {
@@ -781,7 +824,10 @@ export default function App() {
     setRenameTitle(parts.title)
   }, [])
 
-  const openImportSource = useCallback(() => setImportSourceOpen(true), [])
+  const openImportSource = useCallback(() => {
+    setYouTubeUrlError(undefined)
+    setImportSourceOpen(true)
+  }, [])
 
   const openSettings = useCallback(() => setSettingsOpen(true), [])
 
@@ -1161,7 +1207,10 @@ export default function App() {
         setConflictName={setConflictName}
         importSourceOpen={importSourceOpen}
         youTubeUrl={youTubeUrl}
+        youTubeUrlError={youTubeUrlError}
+        importing={importing}
         setYouTubeUrl={setYouTubeUrl}
+        setYouTubeUrlError={setYouTubeUrlError}
         importLocalFile={importLocalFile}
         importYouTubeAudio={importYouTubeAudio}
         setImportSourceOpen={setImportSourceOpen}

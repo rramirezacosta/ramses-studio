@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from '../../i18n'
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap'
+import { validateYouTubeUrl, type YouTubeUrlError } from '../../utils/youtubeUrl'
 
 interface ImportDialogProps {
   youTubeUrl: string
   onYouTubeUrlChange: (value: string) => void
+  youTubeUrlError: YouTubeUrlError | undefined
+  onYouTubeUrlErrorChange: (error: YouTubeUrlError | undefined) => void
+  youTubePreparing: boolean
   onImportLocal: () => void
   onImportYouTube: () => void
   onCancel: () => void
 }
 
 /** Dialog for choosing import source: local file or YouTube URL. */
-export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, onImportYouTube, onCancel }: ImportDialogProps) {
+export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, youTubeUrlError, onYouTubeUrlErrorChange, youTubePreparing, onImportLocal, onImportYouTube, onCancel }: ImportDialogProps) {
   const t = useTranslation()
   const formRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -21,6 +25,23 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
 
   const [menu, setMenu] = useState<{ x: number; y: number } | undefined>()
   const [hasSelection, setHasSelection] = useState(false)
+
+  const updateYouTubeUrl = (value: string) => {
+    onYouTubeUrlChange(value)
+    onYouTubeUrlErrorChange(undefined)
+  }
+
+  const handleYouTubeSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const error = validateYouTubeUrl(youTubeUrl)
+    if (error) {
+      onYouTubeUrlErrorChange(error)
+      inputRef.current?.focus()
+      return
+    }
+    onYouTubeUrlErrorChange(undefined)
+    onImportYouTube()
+  }
 
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault()
@@ -88,7 +109,7 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
           const end = input.selectionEnd ?? 0
           const selected = youTubeUrl.slice(start, end)
           await clipboard.writeText(selected)
-          onYouTubeUrlChange(youTubeUrl.slice(0, start) + youTubeUrl.slice(end))
+          updateYouTubeUrl(youTubeUrl.slice(0, start) + youTubeUrl.slice(end))
           input.setSelectionRange(start, start)
         }
       } else if (command === 'copy') {
@@ -104,7 +125,7 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
         if (input) {
           const start = input.selectionStart ?? 0
           const end = input.selectionEnd ?? 0
-          onYouTubeUrlChange(youTubeUrl.slice(0, start) + text + youTubeUrl.slice(end))
+          updateYouTubeUrl(youTubeUrl.slice(0, start) + text + youTubeUrl.slice(end))
         }
       }
     } catch {
@@ -115,7 +136,7 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
           const input = inputRef.current
           if (input) {
             const start = input.selectionStart ?? 0
-            onYouTubeUrlChange(youTubeUrl.slice(0, start) + youTubeUrl.slice(input.selectionEnd ?? 0))
+            updateYouTubeUrl(youTubeUrl.slice(0, start) + youTubeUrl.slice(input.selectionEnd ?? 0))
             input.setSelectionRange(start, start)
           }
         }
@@ -126,16 +147,17 @@ export function ImportDialog({ youTubeUrl, onYouTubeUrlChange, onImportLocal, on
   return (
     <>
     <div className="dialog-backdrop" role="presentation" onClick={onCancel}>
-      <form className="rename-dialog import-source-dialog" ref={formRef} onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); onImportYouTube() }} role="dialog" aria-modal="true" aria-labelledby="import-source-title">
+      <form className="rename-dialog import-source-dialog" ref={formRef} onClick={(event) => event.stopPropagation()} onSubmit={handleYouTubeSubmit} noValidate role="dialog" aria-modal="true" aria-labelledby="import-source-title">
         <h2 id="import-source-title">{t('importAudio')}</h2>
         <p>{t('importAudioDescription')}</p>
-        <button type="button" className="source-option" onClick={onImportLocal}>{t('chooseLocalFile')}</button>
+        <button type="button" className="source-option" disabled={youTubePreparing} onClick={onImportLocal}>{t('chooseLocalFile')}</button>
         <div className="source-option-divider">{t('or')}</div>
         <label htmlFor="youtube-url">{t('youTubeLink')}</label>
-        <input ref={inputRef} id="youtube-url" type="url" value={youTubeUrl} onChange={(event) => onYouTubeUrlChange(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." onContextMenu={handleContextMenu} autoFocus />
+        <input ref={inputRef} id="youtube-url" type="url" value={youTubeUrl} onChange={(event) => updateYouTubeUrl(event.target.value)} aria-invalid={youTubeUrlError ? true : undefined} aria-describedby={youTubeUrlError ? 'youtube-url-error' : undefined} placeholder="https://www.youtube.com/watch?v=..." onContextMenu={handleContextMenu} autoFocus disabled={youTubePreparing} />
+        {youTubeUrlError && <small id="youtube-url-error" className="youtube-url-error" role="alert">{t(youTubeUrlError)}</small>}
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>{t('cancel')}</button>
-          <button type="submit" className="primary-button" disabled={!youTubeUrl.trim()}>{t('import')}</button>
+          <button type="submit" className="primary-button" disabled={!youTubeUrl.trim() || youTubePreparing}>{t('import')}</button>
         </div>
       </form>
     </div>

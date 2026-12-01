@@ -61,6 +61,11 @@
 .rename-dialog input::placeholder {
   color: #75809d;
 }
+.youtube-url-error {
+  color: #ffe0e4;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
 .rename-dialog input:focus {
   border-color: var(--accent);
   box-shadow:
