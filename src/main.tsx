@@ -1,3 +1,6 @@
+// Install the Tauri bridge before any module that reads window.api at load time.
+// No-op outside the native shell, where no platform bridge exists.
+import './platform'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'

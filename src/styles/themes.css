@@ -1,151 +1,167 @@
 /* ── Design tokens ── */
 
-:root {
-  /* Typography scale */
-  --text-xs: 10px;
-  --text-sm: 12px;
-  --text-base: 14px;
-  --text-lg: 17px;
-  --text-xl: 20px;
+/* Custom properties must be registered to be animatable — this is what makes the
+   theme cross-fade at the bottom of the file work. */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #a9a0ff; }
+@property --accent-bright { syntax: "<color>"; inherits: true; initial-value: #d2ccff; }
+@property --accent-deep { syntax: "<color>"; inherits: true; initial-value: #7a6fe0; }
+@property --accent-deeper { syntax: "<color>"; inherits: true; initial-value: #4a3f9e; }
+@property --glow-1 { syntax: "<color>"; inherits: true; initial-value: rgba(105, 78, 238, 0.16); }
+@property --glow-2 { syntax: "<color>"; inherits: true; initial-value: rgba(30, 144, 166, 0.08); }
+@property --bg-1 { syntax: "<color>"; inherits: true; initial-value: #080a15; }
+@property --bg-2 { syntax: "<color>"; inherits: true; initial-value: #04050a; }
+@property --bg-3 { syntax: "<color>"; inherits: true; initial-value: #070812; }
 
-  /* Spacing scale */
-  --space-0.5: 2px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+@layer tokens {
+  :root {
+    /* Typography scale */
+    --text-xs: 10px;
+    --text-sm: 12px;
+    --text-base: 14px;
+    --text-lg: 17px;
+    --text-xl: 20px;
 
-  /* Semantic colors */
-  --text-primary: #edf0ff;
-  --text-secondary: #9da6c0;
-  --text-muted: #7a82a0;
-  --text-heading: #f4f4ff;
-  --text-body: #bdc4d9;
-  --text-link: var(--accent-bright);
-  --surface-overlay: rgba(10, 12, 24, 0.97);
-  --surface-panel: rgba(7, 9, 19, 0.74);
-  --border-subtle: rgba(207, 215, 255, 0.12);
-  --border-panel: var(--panel-border);
+    /* Spacing scale */
+    --space-half: 2px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-7: 48px;
 
-  /* Border radius scale */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-full: 999px;
+    /* Semantic colors */
+    --text-primary: #edf0ff;
+    --text-secondary: #9da6c0;
+    --text-muted: #7a82a0;
+    --text-heading: #f4f4ff;
+    --text-body: #bdc4d9;
+    --text-danger-soft: var(--text-danger-soft);
+    --text-accent-soft: var(--text-accent-soft);
+    --surface-menu: var(--surface-menu);
+    --border-input: var(--border-input);
+    --border-input-hover: var(--border-input-hover);
+    --border-faint: var(--border-faint);
 
-  /* Panel */
-  --panel-radius: var(--radius-xl);
-  --panel-border: rgba(205, 210, 255, 0.11);
-  --panel-shadow:
-    0 18px 46px rgba(0, 0, 0, 0.35), inset 0 1px rgba(255, 255, 255, 0.05);
+    /* Border radius scale */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-full: 999px;
 
-  /* Icon size scale */
-  --icon-xs: 12px;
-  --icon-sm: 14px;
-  --icon-md: 16px;
-  --icon-lg: 20px;
+    /* Panel */
+    --panel-radius: 16px;
+    --panel-border: rgba(205, 210, 255, 0.11);
+    --panel-shadow:
+      0 18px 46px rgba(0, 0, 0, 0.35), inset 0 1px rgba(255, 255, 255, 0.05);
 
-  /* Transition timings */
-  --transition-fast: 0.1s ease;
-  --transition-base: 0.15s ease;
-  --transition-slow: 0.25s ease;
+    /* Transition timings */
+    --transition-fast: 0.1s ease;
+    --transition-base: 0.15s ease;
+    --transition-slow: 0.25s ease;
 
-  /* Glass surfaces */
-  --glass-1: rgba(255, 255, 255, 0.03);
-  --glass-2: rgba(255, 255, 255, 0.06);
-  --glass-3: rgba(255, 255, 255, 0.1);
-  --glass-4: rgba(255, 255, 255, 0.15);
+    /* Glass surfaces */
+    --glass-1: rgba(255, 255, 255, 0.03);
+    --glass-2: rgba(255, 255, 255, 0.06);
+    --glass-3: rgba(255, 255, 255, 0.1);
+    --glass-4: rgba(255, 255, 255, 0.15);
 
-  /* Labels */
-  --label-color: var(--text-muted);
-  --label-size: var(--text-xs);
-  --label-spacing: 0.1em;
+    /* Blur levels */
+    --blur-soft: 6px;
+    --blur-menu: 18px;
+    --blur-panel: 24px;
 
-  /* Accent */
-  --accent: #a9a0ff;
-  --accent-bright: color-mix(in srgb, var(--accent) 80%, white);
-  --accent-deep: color-mix(in srgb, var(--accent) 58%, #3b2f96);
-  --accent-deeper: color-mix(in srgb, var(--accent) 45%, #241a5e);
+    /* Stacking levels */
+    --z-panel: 3;
+    --z-overlay: 10;
+    --z-modal: 20;
+    --z-menu: 30;
+    --z-toast: 100;
 
-  /* Glow */
-  --glow-1: rgba(105, 78, 238, 0.16);
-  --glow-2: rgba(30, 144, 166, 0.08);
+    /* Labels */
+    --label-color: var(--text-muted);
+    --label-size: var(--text-xs);
 
-  /* Background layers */
-  --bg-1: #080a15;
-  --bg-2: #04050a;
-  --bg-3: #070812;
+    /* Accent */
+    --accent: #a9a0ff;
+    --accent-bright: color-mix(in srgb, var(--accent) 80%, white);
+    --accent-deep: color-mix(in srgb, var(--accent) 58%, #3b2f96);
+    --accent-deeper: color-mix(in srgb, var(--accent) 45%, #241a5e);
 
-  /* Global background & text */
-  color: var(--text-primary);
-  background: var(--bg-2);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-synthesis: none;
-}
+    /* Glow */
+    --glow-1: rgba(105, 78, 238, 0.16);
+    --glow-2: rgba(30, 144, 166, 0.08);
 
-/* ── Theme overrides ── */
+    /* Background layers */
+    --bg-1: #080a15;
+    --bg-2: #04050a;
+    --bg-3: #070812;
 
-[data-theme="adwaita"] {
-  --accent: #3584e4;
-  --glow-1: rgba(53, 132, 228, 0.13);
-  --glow-2: rgba(28, 113, 216, 0.07);
-  --bg-1: #272727;
-  --bg-2: #1e1e1e;
-  --bg-3: #222222;
-}
+    /* Global background & text */
+    color: var(--text-primary);
+    background: var(--bg-2);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-synthesis: none;
 
-[data-theme="ocean"] {
-  --accent: #55b2ff;
-  --glow-1: rgba(47, 127, 209, 0.18);
-  --glow-2: rgba(46, 196, 182, 0.09);
-  --bg-1: #060d19;
-  --bg-2: #03060b;
-  --bg-3: #050a13;
-}
+    /* Theme cross-fade (works because the custom properties above are registered) */
+    transition:
+      background 0.3s ease,
+      color 0.3s ease,
+      --accent 0.3s ease,
+      --accent-bright 0.3s ease,
+      --accent-deep 0.3s ease,
+      --accent-deeper 0.3s ease,
+      --glow-1 0.3s ease,
+      --glow-2 0.3s ease,
+      --bg-1 0.3s ease,
+      --bg-2 0.3s ease,
+      --bg-3 0.3s ease;
+  }
 
-[data-theme="ember"] {
-  --accent: #ff9e64;
-  --glow-1: rgba(214, 84, 32, 0.16);
-  --glow-2: rgba(240, 150, 60, 0.07);
-  --bg-1: #130a07;
-  --bg-2: #080504;
-  --bg-3: #100806;
-}
+  /* ── Theme overrides ── */
 
-[data-theme="aurora"] {
-  --accent: #4fd88f;
-  --glow-1: rgba(22, 140, 86, 0.15);
-  --glow-2: rgba(90, 200, 140, 0.07);
-  --bg-1: #060f0c;
-  --bg-2: #030608;
-  --bg-3: #050d0a;
-}
+  [data-theme="adwaita"] {
+    --accent: #3584e4;
+    --glow-1: rgba(53, 132, 228, 0.13);
+    --glow-2: rgba(28, 113, 216, 0.07);
+    --bg-1: #272727;
+    --bg-2: #1e1e1e;
+    --bg-3: #222222;
+  }
 
-[data-theme="orchid"] {
-  --accent: #f386d8;
-  --glow-1: rgba(196, 56, 164, 0.15);
-  --glow-2: rgba(240, 105, 180, 0.07);
-  --bg-1: #110810;
-  --bg-2: #080308;
-  --bg-3: #0d070c;
-}
+  [data-theme="ocean"] {
+    --accent: #55b2ff;
+    --glow-1: rgba(47, 127, 209, 0.18);
+    --glow-2: rgba(46, 196, 182, 0.09);
+    --bg-1: #060d19;
+    --bg-2: #03060b;
+    --bg-3: #050a13;
+  }
 
-/* ── Theme transition ── */
-:root {
-  transition:
-    background 0.3s ease,
-    color 0.3s ease,
-    --accent 0.3s ease,
-    --accent-bright 0.3s ease,
-    --accent-deep 0.3s ease,
-    --accent-deeper 0.3s ease,
-    --glow-1 0.3s ease,
-    --glow-2 0.3s ease,
-    --bg-1 0.3s ease,
-    --bg-2 0.3s ease,
-    --bg-3 0.3s ease;
+  [data-theme="ember"] {
+    --accent: #ff9e64;
+    --glow-1: rgba(214, 84, 32, 0.16);
+    --glow-2: rgba(240, 150, 60, 0.07);
+    --bg-1: #130a07;
+    --bg-2: #080504;
+    --bg-3: #100806;
+  }
+
+  [data-theme="aurora"] {
+    --accent: #4fd88f;
+    --glow-1: rgba(22, 140, 86, 0.15);
+    --glow-2: rgba(90, 200, 140, 0.07);
+    --bg-1: #060f0c;
+    --bg-2: #030608;
+    --bg-3: #050d0a;
+  }
+
+  [data-theme="orchid"] {
+    --accent: #f386d8;
+    --glow-1: rgba(196, 56, 164, 0.15);
+    --glow-2: rgba(240, 105, 180, 0.07);
+    --bg-1: #110810;
+    --bg-2: #080308;
+    --bg-3: #0d070c;
+  }
 }

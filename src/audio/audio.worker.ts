@@ -21,6 +21,16 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data
   try {
     if (message.type === 'decode') {
+      // WebKit (used by Tauri on macOS/iOS) does not expose OfflineAudioContext
+      // in workers. Hand the buffer back so the renderer can decode it with a
+      // regular AudioContext instead of failing the whole import.
+      if (typeof OfflineAudioContext === 'undefined') {
+        self.postMessage(
+          { type: 'decode-on-main', id: message.id, buffer: message.buffer },
+          [message.buffer],
+        )
+        return
+      }
       const context = new OfflineAudioContext(1, 1, 44100)
       const audioBuffer = await context.decodeAudioData(message.buffer)
       const channels: Float32Array[] = []

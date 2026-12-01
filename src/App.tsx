@@ -9,7 +9,9 @@ import { TitleBar } from './components/layout/TitleBar'
 import { TransportBar } from './components/layout/TransportBar'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { encodeWav } from './components/stemsplitter/audio/wav'
-import { createCoverArt, decodeWithFfmpeg, encodeMp3WithFfmpeg } from './components/stemsplitter/audio/ffmpeg'
+import { createCoverArt } from './components/stemsplitter/audio/cover'
+import { decodeAudio } from './components/stemsplitter/audio/decode'
+import { encodeMp3 } from './components/stemsplitter/audio/mp3'
 import { useTranslation } from './i18n'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useTransportStore } from './store/useTransportStore'
@@ -19,16 +21,47 @@ import { useSyncStore } from './store/useSyncStore'
 import { parseSongName, songDisplayName, songFolderName, songNameFromSource } from './utils/songName'
 import appIcon from './assets/app_512.png'
 import type { Song, TrackState } from './types/audio'
+import type { ModelStatus } from './types/platform'
 import type { StemName, StereoAudio } from './components/stemsplitter/types'
 import {
   RenameDialog, ConfirmDialog, DuplicateDialog, ImportDialog, SettingsDialog,
-  ConflictDialog, AboutDialog, RamWarningDialog, ExportPopup,
+  ConflictDialog, AboutDialog, RamWarningDialog, ModelDownloadDialog, ExportPopup,
 } from './components/dialogs'
 
 interface ConfirmData {
   title: string
   body: string
   action: () => Promise<void>
+}
+
+type StorageEstimate = { usage: number; quota: number }
+
+/** Browser quota is unavailable for some origins; fall back to the native estimate. */
+async function estimateStorage(): Promise<StorageEstimate | undefined> {
+  try {
+    const browser = await navigator.storage?.estimate?.()
+    if (browser?.quota) return { usage: browser.usage ?? 0, quota: browser.quota }
+  } catch {
+    // Try the native estimate below.
+  }
+  try {
+    const native = await window.api?.getStorageEstimate?.()
+    if (native?.quota) return native
+  } catch {
+    // Keep the previous value; the settings UI tolerates undefined.
+  }
+  return undefined
+}
+
+/** Tauri commands reject with plain strings; other bridges reject with Error objects. */
+function errorMessage(reason: unknown, fallback: string): string {
+  if (reason instanceof Error && reason.message) return reason.message
+  if (typeof reason === 'string' && reason) return reason
+  if (reason && typeof reason === 'object' && 'message' in reason) {
+    const message = (reason as { message?: unknown }).message
+    if (typeof message === 'string' && message) return message
+  }
+  return fallback
 }
 
 interface DialogsOverlayProps {
@@ -63,6 +96,10 @@ interface DialogsOverlayProps {
   ramWarning: boolean
   ramGb: number | undefined
   setRamWarning: (v: boolean) => void
+  modelDownload: ModelStatus | undefined
+  modelDownloadProgress: number | undefined
+  resolveModelDownload: (approved: boolean) => void
+  approveModelDownload: () => void
   exportOpen: boolean
   setExportOpen: (v: boolean) => void
   handleExportMix: () => void
@@ -78,6 +115,7 @@ const DialogsOverlay = memo(function DialogsOverlay({
   settingsOpen, storage, theme, setTheme, connectDrive, setSettingsOpen,
   aboutOpen, setAboutOpen,
   ramWarning, ramGb, setRamWarning,
+  modelDownload, modelDownloadProgress, resolveModelDownload, approveModelDownload,
   exportOpen, setExportOpen, handleExportMix, handleExportStems,
 }: DialogsOverlayProps) {
   return (
@@ -141,6 +179,14 @@ const DialogsOverlay = memo(function DialogsOverlay({
       )}
       {ramWarning && (
         <RamWarningDialog ramGb={ramGb} onClose={() => setRamWarning(false)} />
+      )}
+      {modelDownload && (
+        <ModelDownloadDialog
+          status={modelDownload}
+          progress={modelDownloadProgress}
+          onConfirm={approveModelDownload}
+          onCancel={() => resolveModelDownload(false)}
+        />
       )}
     </>
   )
@@ -218,6 +264,55 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false)
   const [ramWarning, setRamWarning] = useState(false)
   const [ramGb, setRamGb] = useState<number>()
+  const [modelDownload, setModelDownload] = useState<ModelStatus>()
+  /** 0..1 while the approved model download streams, undefined before consent. */
+  const [modelDownloadProgress, setModelDownloadProgress] = useState<number>()
+  const modelDownloadResolveRef = useRef<((approved: boolean) => void) | null>(null)
+  const resolveModelDownload = useCallback((approved: boolean) => {
+    if (!approved) setModelDownload(undefined)
+    modelDownloadResolveRef.current?.(approved)
+    modelDownloadResolveRef.current = null
+  }, [])
+  const approveModelDownload = useCallback(() => {
+    // Keep the consent popup open so it can host the download progress bar.
+    setModelDownloadProgress(0)
+    modelDownloadResolveRef.current?.(true)
+    modelDownloadResolveRef.current = null
+  }, [])
+  const [ramChecked, setRamChecked] = useState(false)
+  const modelSetupRef = useRef<Promise<boolean> | null>(null)
+  const startupModelCheckRef = useRef(false)
+
+  /** Check, ask for consent and download once; shared by startup and imports. */
+  const ensureModelAvailable = useCallback(async (): Promise<boolean> => {
+    // If startup and an import overlap, join the same prompt instead of opening two.
+    if (modelSetupRef.current) return modelSetupRef.current
+    const setup = (async () => {
+      const status = await window.api.modelStatus()
+      if (status.installed) return true
+      setModelDownload(status)
+      const approved = await new Promise<boolean>((resolve) => { modelDownloadResolveRef.current = resolve })
+      if (!approved) return false
+      try {
+        await window.api.downloadModel()
+        return true
+      } catch (reason) {
+        // A cancelled import already reported its own outcome; don't double-report.
+        if (importAbortRef.current?.signal.aborted) return false
+        setError(t('modelDownloadFailed', { message: errorMessage(reason, t('unknownImportError')) }))
+        return false
+      } finally {
+        setModelDownload(undefined)
+        setModelDownloadProgress(undefined)
+      }
+    })()
+    modelSetupRef.current = setup
+    try {
+      return await setup
+    } finally {
+      modelSetupRef.current = null
+    }
+  }, [t])
   const [libraryManageView, setLibraryManageView] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(loadStoredTheme)
 
@@ -235,16 +330,16 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    // The library lives in IndexedDB and hydrates regardless of the Electron
+    // The library lives in IndexedDB and hydrates regardless of the native
     // bridge; only import/separation features depend on the bridge.
     void library.hydrate().then(() => useSyncStore.getState().init())
     // Ask Chromium to make storage durable so eviction pressure never drops songs.
     void navigator.storage?.persist?.()
-    void navigator.storage?.estimate?.().then((estimate) => {
-      if (estimate?.quota) setStorage({ usage: estimate.usage ?? 0, quota: estimate.quota })
+    void estimateStorage().then((estimate) => {
+      if (estimate) setStorage(estimate)
     })
     if (!window.api) {
-      setError(t('electronBridgeError'))
+      setError(t('bridgeError'))
       return
     }
     // Check system RAM and warn if below 7 GB
@@ -256,19 +351,30 @@ export default function App() {
         setRamWarning(true)
       }
     }).catch(() => {
-      // Non-Electron environments skip the check silently
-    })
+      // Non-native environments skip the check silently
+    }).finally(() => setRamChecked(true))
     const unsubscribe = window.api.onImportProgress(({ progress }) => {
       setImportProgress(progress)
       setImportStage(undefined)
     })
     const unsubscribeImportStage = window.api.onImportStage(setImportStage)
+    const unsubscribeModelProgress = window.api.onModelDownloadProgress((percent) => {
+      setModelDownloadProgress(Math.min(100, Math.max(0, percent)) / 100)
+    })
     return () => {
       unsubscribe()
       unsubscribeImportStage()
+      unsubscribeModelProgress()
       engine.destroy()
     }
   }, [engine])
+  useEffect(() => {
+    // Offer the model download on launch, but after the low-RAM warning so
+    // the two dialogs never stack. A ref keeps this to one check per mount.
+    if (!window.api || !ramChecked || ramWarning || startupModelCheckRef.current) return
+    startupModelCheckRef.current = true
+    void ensureModelAvailable().catch(() => undefined)
+  }, [ensureModelAvailable, ramChecked, ramWarning])
   useEffect(() => {
     let frame = 0
     let lastTime = -1
@@ -390,6 +496,10 @@ export default function App() {
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       if (importing) return
+      // When the URL input itself is focused, let the browser perform the
+      // normal paste; handling it here as well would duplicate the text.
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return
       const text = event.clipboardData?.getData('text')?.trim()
       if (text && /youtu\.?be/i.test(text)) {
         setYouTubeUrl(text)
@@ -403,8 +513,8 @@ export default function App() {
   // Refresh the storage estimate while Settings is open.
   useEffect(() => {
     if (!settingsOpen) return
-    void navigator.storage?.estimate?.().then((estimate) => {
-      if (estimate?.quota) setStorage({ usage: estimate.usage ?? 0, quota: estimate.quota })
+    void estimateStorage().then((estimate) => {
+      if (estimate) setStorage(estimate)
     })
   }, [settingsOpen])
 
@@ -465,7 +575,7 @@ export default function App() {
       setTransport({ currentTime: 0, duration: engine.duration, isPlaying: false })
       await library.touchSong(target.name, { duration: engine.duration })
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownAudioLoadingError')
+      const message = errorMessage(reason, t('unknownAudioLoadingError'))
       setError(t('loadSongFailed', { name: song.name, message }))
     } finally {
       setLoadingSong(undefined)
@@ -541,9 +651,12 @@ export default function App() {
         if (decision === 'replace') await library.deleteSong(name)
         else name = library.uniqueName(name)
       }
+      // The popup normally appears at startup; re-check here in case the model
+      // was removed or the startup prompt was declined before importing.
+      if (!await ensureModelAvailable() || controller.signal.aborted) return
       setImportStage(t('decodingAudio'))
       const buffer = await window.api.readFileBuffer(prepared.sourceName)
-      const audio = await decodeWithFfmpeg(buffer, undefined, controller.signal)
+      const audio = await decodeAudio(buffer, controller.signal)
       if (controller.signal.aborted) return
       const separated = await window.api.separateStems(audio)
       jobId = separated.jobId
@@ -553,7 +666,7 @@ export default function App() {
       const currentJobId = separated.jobId
       const encodedEntries = await Promise.all(separated.stems.map(async (stemName) => {
         const wav = await window.api.takeStem(currentJobId, stemName)
-        const mp3 = await encodeMp3WithFfmpeg(wav, controller.signal)
+        const mp3 = await encodeMp3(wav, controller.signal)
         return [stemName, mp3] as const
       }))
       const stems = Object.fromEntries(encodedEntries) as Record<StemName, Uint8Array>
@@ -582,7 +695,7 @@ export default function App() {
         setError(t('storageFull'))
         return
       }
-      const message = reason instanceof Error ? reason.message : t('unknownImportError')
+      const message = errorMessage(reason, t('unknownImportError'))
       setError(t('importFailed', { message }))
     } finally {
       if (jobId) void window.api.discardStems(jobId).catch(() => undefined)
@@ -592,14 +705,16 @@ export default function App() {
       setImportStage(undefined)
       setCancelling(false)
     }
-  }, [library, selectSong, t])
+  }, [library, selectSong, t, ensureModelAvailable])
 
   const cancelImport = useCallback(() => {
     if (cancelling) return
     setCancelling(true)
     importAbortRef.current?.abort()
+    // If the consent dialog is open, dismiss it so importSong's await settles.
+    resolveModelDownload(false)
     void window.api.cancelImport?.()
-  }, [cancelling])
+  }, [cancelling, resolveModelDownload])
 
   const importLocalFile = () => {
     setImportSourceOpen(false)
@@ -622,7 +737,7 @@ export default function App() {
     void sync.downloadAllSongs((name, percent) => setDownloading({ name, percent }))
       .then(() => setDownloading(undefined))
       .catch((reason) => {
-        const message = reason instanceof Error ? reason.message : String(reason)
+        const message = errorMessage(reason, String(reason))
         setError(t('loadSongFailed', { name: 'Google Drive', message }))
         setDownloading(undefined)
       })
@@ -633,7 +748,7 @@ export default function App() {
       const staged = await window.api.stageFileBuffer(file.name, new Uint8Array(await file.arrayBuffer()))
       await importSong(async () => ({ sourceName: staged }))
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownImportError')
+      const message = errorMessage(reason, t('unknownImportError'))
       setError(t('importFailed', { message }))
     }
   }, [importSong, t])
@@ -675,7 +790,7 @@ export default function App() {
       if (activeSong === renamingSong.name) setActiveSong(newName)
       setRenamingSong(undefined)
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownRenameError')
+      const message = errorMessage(reason, t('unknownRenameError'))
       setError(t('renameFailed', { name: renamingSong.name, message }))
     }
   }, [activeSong, library, renameArtist, renameTitle, renamingSong, sync, t])
@@ -698,7 +813,7 @@ export default function App() {
             setTransport({ currentTime: 0, duration: 0, isPlaying: false })
           }
         } catch (reason) {
-          const message = reason instanceof Error ? reason.message : t('unknownDeletionError')
+          const message = errorMessage(reason, t('unknownDeletionError'))
           setError(t('deleteSongFailed', { name: song.name, message }))
         }
       },
@@ -726,7 +841,7 @@ export default function App() {
             setTransport({ currentTime: 0, duration: 0, isPlaying: false })
           }
         } catch (reason) {
-          const message = reason instanceof Error ? reason.message : t('unknownDeletionError')
+          const message = errorMessage(reason, t('unknownDeletionError'))
           setError(t('deleteSongFailed', { name: songsToDelete[0].name, message }))
         }
       },
@@ -753,7 +868,7 @@ export default function App() {
           await sync.downloadSong(song.name, (percent) => setDownloading({ name: song.name, percent }))
         }
       } catch (reason) {
-        const message = reason instanceof Error ? reason.message : String(reason)
+        const message = errorMessage(reason, String(reason))
         setError(t('loadSongFailed', { name: 'Google Drive', message }))
       } finally {
         setDownloading(undefined)
@@ -789,7 +904,7 @@ export default function App() {
             return remaining
           })
         } catch (reason) {
-          const message = reason instanceof Error ? reason.message : t('unknownStemDeletionError')
+          const message = errorMessage(reason, t('unknownStemDeletionError'))
           setError(t('deleteStemFailed', { stem: track.name, message }))
         }
       },
@@ -805,11 +920,11 @@ export default function App() {
       const mix = await engine.renderMix()
       if (!mix) return
       const wav = encodeWav(mix)
-      const mp3 = await encodeMp3WithFfmpeg(wav)
+      const mp3 = await encodeMp3(wav)
       const savedPath = await window.api.exportMix(activeSong, mp3)
       if (savedPath) setNotice(t('mixExported', { path: savedPath }))
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownExportError')
+      const message = errorMessage(reason, t('unknownExportError'))
       setError(t('exportFailed', { message }))
     } finally {
       setExportingMix(false)
@@ -829,7 +944,7 @@ export default function App() {
       const savedPath = await window.api.exportStems(activeSong, stems)
       if (savedPath) setNotice(t('stemsExported', { path: savedPath }))
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : t('unknownExportError')
+      const message = errorMessage(reason, t('unknownExportError'))
       setError(t('exportFailed', { message }))
     } finally {
       setExportingStems(false)
@@ -1044,6 +1159,10 @@ export default function App() {
         ramWarning={ramWarning}
         ramGb={ramGb}
         setRamWarning={setRamWarning}
+        modelDownload={modelDownload}
+        modelDownloadProgress={modelDownloadProgress}
+        resolveModelDownload={resolveModelDownload}
+        approveModelDownload={approveModelDownload}
         exportOpen={exportOpen}
         setExportOpen={setExportOpen}
         handleExportMix={handleExportMix}

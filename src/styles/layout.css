@@ -1,5 +1,7 @@
 /* ── App shell & layout ── */
 
+@layer components {
+
 .app-shell {
   position: relative;
   display: flex;
@@ -24,6 +26,12 @@
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 62%);
   pointer-events: none;
+}
+
+.titlebar,
+.titlebar * {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .titlebar {
@@ -109,4 +117,5 @@
   min-height: 0;
   padding: 14px;
   gap: 14px;
+}
 }

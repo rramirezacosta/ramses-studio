@@ -814,8 +814,8 @@
           If you connect a Google account, the app backs up your library to the
           hidden <em>app-data folder</em> of your own Google Drive (scope
           <code>drive.appdata</code>). Only you can access that space. OAuth
-          sign-in runs in the app's main process; tokens are stored encrypted by
-          your operating system (Electron safeStorage) and are never shown to
+          sign-in runs in the app's Rust backend; tokens are kept in a private
+          file under the app data directory and are never shown to
           the renderer or sent to any Ramses server. You can disconnect or
           delete the app data at any time from Google Drive's "Manage apps"
           page.
@@ -887,7 +887,7 @@
         <span class="foot-brand"
           ><img src="assets/app_512.png" alt="" /> Ramses Studio</span
         ><br />
-        Built with Electron · React · Htdemucs · WebAssembly FFmpeg · YouTube Extractor · ONNX
+        Built with Tauri · React · Htdemucs · ytdown · ONNX
         Runtime<br />
         Made by
         <a href="https://github.com/rramirezacosta">@rramirezacosta</a> —

@@ -1,5 +1,6 @@
-/* ── Eye candy: entrance & transition animations ── */
+/* ── Entrance and micro-interaction animations ── */
 
+@layer effects {
 /* Dialog backdrop fade-in */
 .dialog-backdrop {
   animation: backdrop-fade-in 0.25s ease both;
@@ -82,9 +83,6 @@
 /* Sidebar song rows — hover slide */
 .song-row:hover {
   transform: translateX(2px);
-}
-.song-row.active {
-  animation: song-select-pulse 0.35s ease both;
 }
 @keyframes song-select-pulse {
   0% {
@@ -179,22 +177,6 @@
     transform: translateY(-8px);
   }
 }
-
-/* Work banner — slide down entrance */
-.work-banner {
-  animation: banner-slide-down 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-@keyframes banner-slide-down {
-  from {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* Drop overlay — scale entrance */
 .drop-overlay {
   animation: drop-fade-in 0.2s ease both;
@@ -329,74 +311,6 @@
     transform: translateY(0);
   }
 }
-
-/* Transport bar — subtle fade in */
-.transport-bar {
-  animation: transport-fade-in 0.4s ease 0.15s both;
-}
-@keyframes transport-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* ── Eye candy: custom scrollbar with fade-when-idle ── */
-
-/* Shared scroll containers */
-.song-list,
-.tracks,
-.library-manager-grid {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent) 38%, transparent) transparent;
-}
-
-/* Webkit scrollbar — thin, themed, rounded thumb */
-.song-list::-webkit-scrollbar,
-.tracks::-webkit-scrollbar,
-.library-manager-grid::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-.song-list::-webkit-scrollbar-track,
-.tracks::-webkit-scrollbar-track,
-.library-manager-grid::-webkit-scrollbar-track {
-  background: transparent;
-}
-.song-list::-webkit-scrollbar-thumb,
-.tracks::-webkit-scrollbar-thumb,
-.library-manager-grid::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
-  transition: background 0.4s ease;
-}
-.song-list::-webkit-scrollbar-thumb:hover,
-.tracks::-webkit-scrollbar-thumb:hover,
-.library-manager-grid::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* Fade-when-idle: hide scrollbar after 2s of no scrolling */
-.song-list.idle,
-.tracks.idle,
-.library-manager-grid.idle {
-  scrollbar-color: transparent transparent;
-}
-.song-list.idle::-webkit-scrollbar-thumb,
-.tracks.idle::-webkit-scrollbar-thumb,
-.library-manager-grid.idle::-webkit-scrollbar-thumb {
-  background: transparent;
-}
-.song-list.idle::-webkit-scrollbar-thumb:hover,
-.tracks.idle::-webkit-scrollbar-thumb:hover,
-.library-manager-grid.idle::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
-}
-
 /* Scroll reveal: track lanes fade in as they enter the viewport */
 .track-lane.scroll-reveal {
   opacity: 0;
@@ -459,22 +373,12 @@
 }
 
 
-/* Mute button — bounce flash when toggled */
-.toggle-row button.active.mute {
-  animation: mute-flash 0.35s ease both;
-}
-@keyframes mute-flash {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.25); }
-  60% { transform: scale(0.95); }
-  100% { transform: scale(1); }
-}
-
-/* Solo button — bounce flash when toggled */
+/* Mute/solo buttons — shared bounce flash on toggle */
+.toggle-row button.active.mute,
 .toggle-row button.active.solo {
-  animation: solo-flash 0.35s ease both;
+  animation: toggle-flash 0.35s ease both;
 }
-@keyframes solo-flash {
+@keyframes toggle-flash {
   0% { transform: scale(1); }
   30% { transform: scale(1.25); }
   60% { transform: scale(0.95); }
@@ -492,15 +396,6 @@
   60% { transform: translateX(-1px); }
   80% { transform: translateX(1px); }
 }
-
-/* Waveform playhead — subtle glow trail */
-.waveform-playhead {
-  box-shadow:
-    0 0 4px color-mix(in srgb, var(--accent-bright) 30%, transparent),
-    0 0 8px color-mix(in srgb, var(--accent-bright) 15%, transparent),
-    -3px 0 6px color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
 /* Loop selection — entrance scale */
 .loop-selection {
   animation: loop-select-entrance 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -516,118 +411,17 @@
   }
 }
 
-/* Export button — shimmer animation while exporting */
-.export-mix-button:disabled {
-  animation: export-shimmer 1.5s linear infinite;
-}
-@keyframes export-shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
+/* Export button — shared shimmer while exporting */
 .export-mix-button:disabled {
   background: linear-gradient(
     90deg,
     var(--glass-1) 25%,
-    rgba(255, 255, 255, 0.1) 50%,
+    var(--glass-3) 50%,
     var(--glass-1) 75%
   );
   background-size: 200% 100%;
+  animation: shimmer 1.5s linear infinite reverse;
 }
-
-/* Generic button loading shimmer — apply .button-loading class during async operations */
-.button-loading {
-  position: relative;
-  pointer-events: none;
-  color: transparent !important;
-  overflow: hidden;
-}
-.button-loading::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 25%,
-    color-mix(in srgb, var(--accent) 15%, transparent) 50%,
-    transparent 75%
-  );
-  background-size: 200% 100%;
-  animation: button-shimmer 1.2s ease-in-out infinite;
-  border-radius: inherit;
-}
-@keyframes button-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-/* Primary button loading variant — keeps the gradient background visible */
-.button-loading.primary-button {
-  opacity: 0.85;
-}
-.button-loading.primary-button::after {
-  background: linear-gradient(
-    90deg,
-    transparent 25%,
-    rgba(255, 255, 255, 0.25) 50%,
-    transparent 75%
-  );
-}
-
-/* Seek slider — gradient track fill */
-.seek {
-  accent-color: var(--accent);
-  transition: opacity 0.2s ease;
-}
-.seek::-webkit-slider-thumb {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.seek::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
-/* Master volume slider — gradient track fill */
-.master-volume input::-webkit-slider-thumb {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.master-volume input::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
-/* Track controls volume/pan sliders — thumb glow */
-.track-controls label input[type="range"]::-webkit-slider-thumb {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.track-controls label input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
-
-/* Track stem icon — subtle spin on hover */
-.track-stem-icon {
-  transition:
-    transform 0.3s ease,
-    filter 0.2s ease;
-}
-.track-stem-icon:hover {
-  transform: rotate(12deg) scale(1.15);
-}
-
 /* Track drag handle — wiggle on hover */
 .track-drag-handle {
   transition:
@@ -673,33 +467,6 @@
     color: #fff;
   }
 }
-
-/* Volume tooltip — fade in on hover */
-.track-controls .volume-tooltip {
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-.volume-control:hover .volume-tooltip {
-  display: block;
-  animation: tooltip-fade-in 0.2s ease both;
-}
-@keyframes tooltip-fade-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-/* Pan tooltip — fade in on hover */
-.pan-control:hover .pan-tooltip {
-  animation: tooltip-fade-in 0.2s ease both;
-}
-
 /* Waveform canvas — fade in when peaks load */
 .waveform {
   animation: waveform-fade-in 0.5s ease both;
@@ -712,22 +479,6 @@
     opacity: 1;
   }
 }
-
-/* Sidebar new song button — subtle pulse */
-.sidebar .new-song-button {
-  animation: new-song-pulse 3s ease-in-out infinite;
-}
-@keyframes new-song-pulse {
-  0%, 100% {
-    box-shadow: inset 0 1px var(--glass-2);
-  }
-  50% {
-    box-shadow:
-      inset 0 1px var(--glass-2),
-      0 0 0 2px color-mix(in srgb, var(--accent) 5%, transparent);
-  }
-}
-
 /* Workspace — subtle border on hover */
 .workspace:hover {
   box-shadow:
@@ -753,18 +504,6 @@
     box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent);
   }
 }
-
-/* Welcome screen — feature card hover lift and glow */
-.welcome-feature-card {
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
-}
-.welcome-feature-card:hover {
-  transform: translateY(-4px) scale(1.02);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
 /* Welcome screen — title gradient shift */
 .welcome h1 {
   background-size: 200% 100%;
@@ -810,23 +549,14 @@
   transform: scale(0.95);
 }
 
-/* Bulk bar buttons — hover lift */
-.bulk-bar button {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.bulk-bar button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-/* Export popup buttons — hover lift */
+/* Floating bar buttons — shared hover lift */
+.bulk-bar button,
 .export-popup button {
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
 }
+.bulk-bar button:hover,
 .export-popup button:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -840,30 +570,6 @@
 }
 .dialog-actions button:hover {
   transform: translateY(-1px);
-}
-
-/* Primary button — shimmer on hover */
-.primary-button {
-  position: relative;
-  overflow: hidden;
-}
-.primary-button::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--glass-2),
-    transparent
-  );
-  transition: left 0.5s ease;
-}
-.primary-button:hover::after {
-  left: 100%;
 }
 
 /* Danger button — pulse on hover */
@@ -889,41 +595,4 @@
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
 }
-
-/* Library manager — add library button pulse */
-.add-library-button {
-  animation: add-lib-pulse 3s ease-in-out infinite;
-}
-@keyframes add-lib-pulse {
-  0%, 100% {
-    box-shadow: inset 0 1px var(--glass-2);
-  }
-  50% {
-    box-shadow:
-      inset 0 1px var(--glass-2),
-      0 0 0 2px color-mix(in srgb, var(--accent) 5%, transparent);
-  }
-}
-
-/* About dialog — logo spin on load */
-.about-logo {
-  animation: about-logo-spin 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-@keyframes about-logo-spin {
-  from {
-    transform: rotate(-180deg) scale(0.5);
-    opacity: 0;
-  }
-  to {
-    transform: rotate(0deg) scale(1);
-    opacity: 1;
-  }
-}
-
-/* Floating particles — varied drift speeds */
-.particle:nth-child(odd) {
-  animation-duration: 18s;
-}
-.particle:nth-child(even) {
-  animation-duration: 25s;
 }

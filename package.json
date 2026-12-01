@@ -5,156 +5,40 @@
   "author": "Rodolfo Ramirez Acosta <rodolfo@itepo.mx>",
   "license": "GPL-3.0",
   "type": "module",
-  "main": "dist-electron/main.js",
-  "desktopName": "ramses-studio",
   "scripts": {
-    "dev": "vite",
+    "dev": "tauri dev",
+    "dev:tauri": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:tauri": "tsc --noEmit && vite build",
+    "check:i18n": "node scripts/check-i18n.mjs",
     "preview": "vite preview",
-    "package:linux": "npm run build && electron-builder --linux AppImage",
-    "package:linux:publish": "npm run build && electron-builder --linux AppImage --publish always",
-    "package:rpm": "npm run build && electron-builder --linux rpm",
-    "package:flatpak": "npm run build && electron-builder --linux flatpak",
-    "package:windows": "npm run build && electron-builder --win portable",
-    "package:win-installer": "npm run build && electron-builder --win nsis",
-    "package:win-installer:publish": "npm run build && electron-builder --win nsis --publish always"
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "package:linux": "tauri build --bundles appimage,rpm",
+    "package:windows": "node -e \"if (process.platform !== 'win32') { console.error('NSIS installers can only be built on a Windows host.'); process.exit(1) }\" && tauri build --bundles nsis",
+    "debug:youtube": "cargo run --manifest-path src-tauri/Cargo.toml --example youtube_debug --"
   },
   "dependencies": {
-    "@ffmpeg/core": "^0.12.10",
-    "@ffmpeg/ffmpeg": "^0.12.15",
-    "@ffmpeg/util": "^0.12.2",
+    "@breezystack/lamejs": "^1.2.7",
+    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/plugin-opener": "^2",
     "idb": "^8.0.4",
     "lucide-react": "^1.70.0",
-    "onnxruntime-node": "^1.31.1",
+    "music-metadata": "^13.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "undici": "^7.12.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "commitizen": "^4.3.2",
     "cz-conventional-changelog": "^3.3.0",
-    "electron": "^30.5.1",
-    "electron-builder": "^26.18.0",
-    "electron-updater": "^6.8.11",
     "typescript": "^5.7.2",
-    "vite": "^5.4.11",
-    "vite-plugin-electron": "^0.28.8"
-  },
-  "build": {
-    "appId": "com.ramses.multistem",
-    "productName": "Ramses Studio",
-    "icon": "build/icons/app_512.png",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**",
-      "dist-electron/**",
-      "package.json",
-      "!node_modules/@ffmpeg/core/**",
-      "!node_modules/@ffmpeg/ffmpeg/**",
-      "!node_modules/@ffmpeg/util/**",
-      "!node_modules/@ffmpeg/types/**",
-      "!node_modules/react/**",
-      "!node_modules/react-dom/**",
-      "!node_modules/scheduler/**",
-      "!node_modules/loose-envify/**",
-      "!node_modules/js-tokens/**",
-      "!node_modules/zustand/**",
-      "!node_modules/lucide-react/**"
-    ],
-    "extraResources": [
-      {
-        "from": "src/components/stemsplitter/htdemucs_6s.onnx",
-        "to": "models/htdemucs_6s.onnx"
-      },
-      {
-        "from": "build/icons/app_512.png",
-        "to": "icons/app_512.png"
-      }
-    ],
-    "asarUnpack": [
-      "node_modules/onnxruntime-node/**"
-    ],
-    "linux": {
-      "target": [
-        "AppImage",
-        "rpm"
-      ],
-      "category": "AudioVideo",
-      "syncDesktopName": true,
-      "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
-      "files": [
-        "dist/**",
-        "dist-electron/**",
-        "package.json",
-        "!node_modules/@ffmpeg/core/**",
-        "!node_modules/@ffmpeg/ffmpeg/**",
-        "!node_modules/@ffmpeg/util/**",
-        "!node_modules/@ffmpeg/types/**",
-        "!node_modules/react/**",
-        "!node_modules/react-dom/**",
-        "!node_modules/scheduler/**",
-        "!node_modules/loose-envify/**",
-        "!node_modules/js-tokens/**",
-        "!node_modules/zustand/**",
-        "!node_modules/lucide-react/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/win32/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_cuda.so",
-        "!node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_tensorrt.so"
-      ]
-    },
-    "win": {
-      "target": [
-        "portable",
-        "nsis"
-      ],
-      "artifactName": "${productName}-${version}-windows-${arch}.${ext}",
-      "files": [
-        "dist/**",
-        "dist-electron/**",
-        "package.json",
-        "!node_modules/@ffmpeg/core/**",
-        "!node_modules/@ffmpeg/ffmpeg/**",
-        "!node_modules/@ffmpeg/util/**",
-        "!node_modules/@ffmpeg/types/**",
-        "!node_modules/react/**",
-        "!node_modules/react-dom/**",
-        "!node_modules/scheduler/**",
-        "!node_modules/loose-envify/**",
-        "!node_modules/js-tokens/**",
-        "!node_modules/zustand/**",
-        "!node_modules/lucide-react/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/DirectML.dll",
-        "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/dxcompiler.dll"
-      ]
-    },
-    "publish": {
-      "provider": "github",
-      "owner": "rramirezacosta",
-      "repo": "ramses-studio"
-    },
-    "flatpak": {
-      "runtimeVersion": "23.08",
-      "baseVersion": "23.08"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "${productName}-${version}-windows-setup-${arch}.${ext}"
-    }
-  },
-  "allowScripts": {
-    "electron@30.5.1": true
+    "vite": "^5.4.11"
   }
 }
