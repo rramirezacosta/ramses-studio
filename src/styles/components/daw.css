@@ -245,18 +245,46 @@
     transparent;
 }
 .track-lane {
+  position: relative;
   display: grid;
+  user-select: none;
   grid-template-columns: 220px minmax(0, 1fr);
   min-height: 128px;
   border-bottom: 1px solid var(--border-faint);
-  transition: background var(--transition-slow);
+  transition:
+    background var(--transition-slow),
+    box-shadow var(--transition-base);
 }
 .track-lane:hover {
   background: rgba(255, 255, 255, 0.028);
 }
 .track-lane.dragging {
-  background: rgba(131, 113, 238, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(177, 169, 255, 0.4);
+  z-index: 2;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-bright) 55%, transparent),
+    0 10px 26px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.track-lane.drop-before::before,
+.track-lane.drop-after::after {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  left: 12px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--accent-bright) 12%, var(--accent-bright) 88%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent-bright) 65%, transparent);
+  content: '';
+  pointer-events: none;
+}
+.track-lane.drop-before::before {
+  top: 0;
+  transform: translateY(-50%);
+}
+.track-lane.drop-after::after {
+  bottom: 0;
+  transform: translateY(50%);
 }
 .track-controls {
   display: grid;
@@ -307,9 +335,15 @@
 }
 .track-drag-handle {
   display: grid;
+  width: 20px;
+  height: 24px;
   flex: 0 0 auto;
   place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
   color: #727c9c;
+  background: transparent;
   cursor: grab;
   transition: color var(--transition-base);
 }
@@ -318,6 +352,17 @@
 }
 .track-drag-handle:hover {
   color: #d3d9ec;
+}
+.track-reorder-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .track-controls label {
   display: flex;
@@ -344,6 +389,8 @@
 .track-controls label.volume-control,
 .track-controls label.pan-control {
   position: relative;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .track-controls .volume-tooltip,
 .track-controls .pan-tooltip {
@@ -418,6 +465,8 @@
 .toggle-row button {
   width: 25px;
   height: 23px;
+  -webkit-user-select: none;
+  user-select: none;
   padding: 0;
   border: 1px solid rgba(207, 215, 255, 0.14);
   border-radius: var(--radius-sm);

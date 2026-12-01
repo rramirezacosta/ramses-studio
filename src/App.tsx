@@ -268,6 +268,9 @@ export default function App() {
   const [renameTitle, setRenameTitle] = useState('')
   const [confirmDialog, setConfirmDialog] = useState<ConfirmData>()
   const [draggedTrackId, setDraggedTrackId] = useState<string>()
+  const draggedTrackIdRef = useRef<string>()
+  const [trackDropTarget, setTrackDropTarget] = useState<{ trackId: string; after: boolean }>()
+  const [trackMoveAnnouncement, setTrackMoveAnnouncement] = useState('')
   const [duplicateSong, setDuplicateSong] = useState<{ name: string; display: string }>()
   const [conflictName, setConflictName] = useState<string | undefined>()
   const duplicateResolveRef = useRef<((decision: 'replace' | 'keep' | undefined) => void) | null>(null)
@@ -1022,21 +1025,63 @@ export default function App() {
     setTracks((items) => items.map((item) => item.id === trackId ? { ...item, ...patch } : item))
   }, [engine])
 
-  const endTrackDrag = useCallback(() => setDraggedTrackId(undefined), [])
+  const startTrackDrag = useCallback((trackId: string) => {
+    draggedTrackIdRef.current = trackId
+    setTrackDropTarget(undefined)
+    setDraggedTrackId(trackId)
+  }, [])
 
-  const reorderTracks = useCallback((targetId: string) => {
-    if (!draggedTrackId || draggedTrackId === targetId) return
+  const endTrackDrag = useCallback(() => {
+    draggedTrackIdRef.current = undefined
+    setDraggedTrackId(undefined)
+    setTrackDropTarget(undefined)
+  }, [])
+
+  const updateTrackDropTarget = useCallback((trackId: string, after: boolean) => {
+    if (!draggedTrackId || draggedTrackId === trackId) {
+      setTrackDropTarget(undefined)
+      return
+    }
+    setTrackDropTarget((current) => current?.trackId === trackId && current.after === after ? current : { trackId, after })
+  }, [draggedTrackId])
+
+  const clearTrackDropTarget = useCallback((trackId: string) => {
+    setTrackDropTarget((current) => current?.trackId === trackId ? undefined : current)
+  }, [])
+
+  const reorderTracks = useCallback((targetId: string, after: boolean) => {
+    const sourceId = draggedTrackIdRef.current
+    draggedTrackIdRef.current = undefined
+    setDraggedTrackId(undefined)
+    setTrackDropTarget(undefined)
+    if (!sourceId || sourceId === targetId) return
     setTracks((items) => {
-      const sourceIndex = items.findIndex((item) => item.id === draggedTrackId)
+      const sourceIndex = items.findIndex((item) => item.id === sourceId)
       const targetIndex = items.findIndex((item) => item.id === targetId)
       if (sourceIndex < 0 || targetIndex < 0) return items
       const reordered = [...items]
       const [source] = reordered.splice(sourceIndex, 1)
-      reordered.splice(sourceIndex < targetIndex ? targetIndex - 1 : targetIndex, 0, source)
+      const insertionIndex = targetIndex + Number(after) - Number(sourceIndex < targetIndex)
+      if (insertionIndex === sourceIndex) return items
+      reordered.splice(insertionIndex, 0, source)
       return reordered
     })
-    setDraggedTrackId(undefined)
-  }, [draggedTrackId])
+  }, [])
+
+  const moveTrackByKeyboard = useCallback((trackId: string, delta: -1 | 1) => {
+    const sourceIndex = tracks.findIndex((item) => item.id === trackId)
+    const targetIndex = sourceIndex + delta
+    if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= tracks.length) return
+    const reordered = [...tracks]
+    const [source] = reordered.splice(sourceIndex, 1)
+    reordered.splice(targetIndex, 0, source)
+    setTracks(reordered)
+    setTrackMoveAnnouncement(t('trackMoved', {
+      name: source.name.replace(/\.[^.]+$/, ''),
+      position: targetIndex + 1,
+      total: tracks.length,
+    }))
+  }, [tracks, t])
 
   useEffect(() => {
     const dialogOpen = Boolean(renamingSong || confirmDialog || importSourceOpen || settingsOpen || aboutOpen || duplicateSong)
@@ -1050,7 +1095,7 @@ export default function App() {
         else if (settingsOpen) setSettingsOpen(false)
         else if (aboutOpen) setAboutOpen(false)
         else if (libraryManageView) setLibraryManageView(false)
-        else if (draggedTrackId) setDraggedTrackId(undefined)
+        else if (draggedTrackId) endTrackDrag()
         return
       }
       if (dialogOpen || onControl) return
@@ -1072,7 +1117,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [renamingSong, confirmDialog, importSourceOpen, settingsOpen, aboutOpen, duplicateSong, draggedTrackId, importing, togglePlayback, seek, exportMix, engine, resolveDuplicate])
+  }, [renamingSong, confirmDialog, importSourceOpen, settingsOpen, aboutOpen, duplicateSong, draggedTrackId, importing, togglePlayback, seek, exportMix, engine, resolveDuplicate, endTrackDrag])
 
   return (
     <main ref={appShellRef} className="app-shell">
@@ -1141,6 +1186,7 @@ export default function App() {
             {(error || library.unavailable) && <div className="error-message" role="alert">{error ?? t('readingLibraryFailed', { message: library.unavailable ?? '' })}</div>}
             {notice && <div className="status-message" role="status">{notice}</div>}
             <div className="tracks">
+              <div className="track-reorder-announcement" role="status" aria-live="polite" aria-atomic="true">{trackMoveAnnouncement}</div>
               {tracks.map((track, index) => (
                 <TrackLane key={track.id} track={track} index={index}
                   onSeek={seek}
@@ -1150,9 +1196,14 @@ export default function App() {
                   onClearRange={clearLoopRange}
                   onRemove={deleteStem}
                   dragging={draggedTrackId === track.id}
-                  onDragStart={setDraggedTrackId}
+                  trackDragActive={Boolean(draggedTrackId)}
+                  dropPosition={trackDropTarget?.trackId === track.id ? (trackDropTarget.after ? 'after' : 'before') : undefined}
+                  onDragStart={startTrackDrag}
                   onDragEnd={endTrackDrag}
+                  onDragPosition={updateTrackDropTarget}
+                  onDragLeave={clearTrackDropTarget}
                   onDrop={reorderTracks}
+                  onMoveTrack={moveTrackByKeyboard}
                   onUpdate={updateTrack}
                 />
               ))}
