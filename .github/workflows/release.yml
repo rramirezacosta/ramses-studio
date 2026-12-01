@@ -37,6 +37,9 @@ jobs:
       - run: npm ci
       - name: Build Tauri bundles
         shell: bash
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: npm run tauri:build -- --bundles ${{ matrix.bundles }}
       - name: Package portable Windows build
         if: runner.os == 'Windows'
@@ -91,6 +94,9 @@ jobs:
           echo "FEDORA_VERSION=${VERSION_ID}" >> "$GITHUB_ENV"
       - name: Build Fedora RPM
         shell: bash
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           npm run tauri:build -- --bundles rpm \
             --config "{\"bundle\":{\"linux\":{\"rpm\":{\"release\":\"1.fc${FEDORA_VERSION}\"}}}}"
