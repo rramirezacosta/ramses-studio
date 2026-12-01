@@ -1,5 +1,7 @@
 /* ── App shell & layout ── */
 
+@layer components {
+
 .app-shell {
   position: relative;
   display: flex;
@@ -115,4 +117,5 @@
   min-height: 0;
   padding: 14px;
   gap: 14px;
+}
 }

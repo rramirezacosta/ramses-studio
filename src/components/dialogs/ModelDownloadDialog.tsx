@@ -59,7 +59,7 @@ export function ModelDownloadDialog({ status, progress, onConfirm, onCancel }: M
         <p className="model-download-disclaimer">{t('modelDownloadDisclaimer', { source: status.source })}</p>
         {progress === undefined ? (
           <div className="dialog-actions">
-            <button type="button" onClick={onCancel}>{t('cancel')}</button>
+            <button type="button" onClick={onCancel}>{t('modelDownloadLater')}</button>
             <button type="button" autoFocus className="primary-button" onClick={onConfirm}>
               {t('modelDownloadConfirm', { size })}
             </button>

@@ -279,6 +279,40 @@ export default function App() {
     modelDownloadResolveRef.current?.(true)
     modelDownloadResolveRef.current = null
   }, [])
+  const [ramChecked, setRamChecked] = useState(false)
+  const modelSetupRef = useRef<Promise<boolean> | null>(null)
+  const startupModelCheckRef = useRef(false)
+
+  /** Check, ask for consent and download once; shared by startup and imports. */
+  const ensureModelAvailable = useCallback(async (): Promise<boolean> => {
+    // If startup and an import overlap, join the same prompt instead of opening two.
+    if (modelSetupRef.current) return modelSetupRef.current
+    const setup = (async () => {
+      const status = await window.api.modelStatus()
+      if (status.installed) return true
+      setModelDownload(status)
+      const approved = await new Promise<boolean>((resolve) => { modelDownloadResolveRef.current = resolve })
+      if (!approved) return false
+      try {
+        await window.api.downloadModel()
+        return true
+      } catch (reason) {
+        // A cancelled import already reported its own outcome; don't double-report.
+        if (importAbortRef.current?.signal.aborted) return false
+        setError(t('modelDownloadFailed', { message: errorMessage(reason, t('unknownImportError')) }))
+        return false
+      } finally {
+        setModelDownload(undefined)
+        setModelDownloadProgress(undefined)
+      }
+    })()
+    modelSetupRef.current = setup
+    try {
+      return await setup
+    } finally {
+      modelSetupRef.current = null
+    }
+  }, [t])
   const [libraryManageView, setLibraryManageView] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(loadStoredTheme)
 
@@ -318,7 +352,7 @@ export default function App() {
       }
     }).catch(() => {
       // Non-native environments skip the check silently
-    })
+    }).finally(() => setRamChecked(true))
     const unsubscribe = window.api.onImportProgress(({ progress }) => {
       setImportProgress(progress)
       setImportStage(undefined)
@@ -334,6 +368,13 @@ export default function App() {
       engine.destroy()
     }
   }, [engine])
+  useEffect(() => {
+    // Offer the model download on launch, but after the low-RAM warning so
+    // the two dialogs never stack. A ref keeps this to one check per mount.
+    if (!window.api || !ramChecked || ramWarning || startupModelCheckRef.current) return
+    startupModelCheckRef.current = true
+    void ensureModelAvailable().catch(() => undefined)
+  }, [ensureModelAvailable, ramChecked, ramWarning])
   useEffect(() => {
     let frame = 0
     let lastTime = -1
@@ -610,24 +651,9 @@ export default function App() {
         if (decision === 'replace') await library.deleteSong(name)
         else name = library.uniqueName(name)
       }
-      // The ONNX weights are fetched on demand. Ask for consent before any
-      // transfer; declining aborts the import without surfacing an error.
-      const modelStatus = await window.api.modelStatus()
-      if (!modelStatus.installed) {
-        setModelDownload(modelStatus)
-        const approved = await new Promise<boolean>((resolve) => { modelDownloadResolveRef.current = resolve })
-        if (!approved || controller.signal.aborted) return
-        try {
-          await window.api.downloadModel()
-        } catch (reason) {
-          if (controller.signal.aborted) return
-          setError(t('modelDownloadFailed', { message: errorMessage(reason, t('unknownImportError')) }))
-          return
-        } finally {
-          setModelDownload(undefined)
-          setModelDownloadProgress(undefined)
-        }
-      }
+      // The popup normally appears at startup; re-check here in case the model
+      // was removed or the startup prompt was declined before importing.
+      if (!await ensureModelAvailable() || controller.signal.aborted) return
       setImportStage(t('decodingAudio'))
       const buffer = await window.api.readFileBuffer(prepared.sourceName)
       const audio = await decodeAudio(buffer, controller.signal)
@@ -679,7 +705,7 @@ export default function App() {
       setImportStage(undefined)
       setCancelling(false)
     }
-  }, [library, selectSong, t])
+  }, [library, selectSong, t, ensureModelAvailable])
 
   const cancelImport = useCallback(() => {
     if (cancelling) return

@@ -1,7 +1,18 @@
 /* Ramses Studio — Styles entry point */
 
+@layer reset, tokens, base, components, effects;
+
 @import './themes.css';
 @import './base.css';
 @import './layout.css';
-@import './components.css';
+@import './components/sidebar.css';
+@import './components/context-menu.css';
+@import './components/scrollbars.css';
+@import './components/daw.css';
+@import './components/welcome.css';
+@import './components/empty-states.css';
+@import './components/library.css';
+@import './components/dialogs.css';
+@import './components/drive.css';
+@import './components/feedback.css';
 @import './animations.css';

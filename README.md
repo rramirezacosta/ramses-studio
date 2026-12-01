@@ -39,9 +39,10 @@ app downloads `htdemucs_6s.onnx` from
 pinned to git revision `52c122c298c21fb0c74e7f04fe6e5d9c1f6dceef` and verified
 against SHA-256 `48f8e84945579f8ab340e083339e9221e03785dbe733a52c388200b6d3ca779a`
 before it is cached in a local app cache directory. Progress is shown in the
-import status; subsequent imports use the cached copy. The first import shows a
-consent popup before any transfer, stating the download size (~246 MB), the
-source, and the license terms summarized below; declining cancels that import.
+import status; subsequent imports use the cached copy. On startup — and again
+on import if the model is still missing — a consent popup appears before any
+transfer, stating the download size (~246 MB), the source, and the license terms
+summarized below; declining cancels the pending import.
 For offline or development use, set `RAMSES_MODEL_PATH` to a local copy of the
 model — no download or popup is needed in that case.
 
