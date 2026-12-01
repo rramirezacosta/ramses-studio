@@ -338,6 +338,11 @@ export default function App() {
     void estimateStorage().then((estimate) => {
       if (estimate) setStorage(estimate)
     })
+    const forceRamWarning = import.meta.env.VITE_FORCE_RAM_WARNING === 'true'
+    if (forceRamWarning) {
+      setRamGb(6)
+      setRamWarning(true)
+    }
     if (!window.api) {
       setError(t('bridgeError'))
       return
@@ -345,7 +350,7 @@ export default function App() {
     // Check system RAM and warn if below 7 GB
     const RAM_MIN_BYTES = 7 * 1024 * 1024 * 1024
     void window.api.getSystemRam().then((totalBytes: number) => {
-      if (totalBytes < RAM_MIN_BYTES) {
+      if (!forceRamWarning && totalBytes < RAM_MIN_BYTES) {
         const gb = Math.round(totalBytes / (1024 * 1024 * 1024))
         setRamGb(gb)
         setRamWarning(true)

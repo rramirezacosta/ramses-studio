@@ -37,10 +37,22 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: npm run tauri:build -- --bundles nsis
 
+      - name: Package portable Windows build
+        shell: pwsh
+        run: ./scripts/package-windows-portable.ps1
+
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
           name: ramses-studio-windows-nsis
           path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload portable archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: ramses-studio-windows-portable
+          path: src-tauri/target/release/bundle/portable/*.zip
           if-no-files-found: error
           retention-days: 14

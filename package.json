@@ -17,6 +17,7 @@
     "tauri:build": "tauri build",
     "package:linux": "tauri build --bundles appimage,rpm",
     "package:windows": "node -e \"if (process.platform !== 'win32') { console.error('NSIS installers can only be built on a Windows host.'); process.exit(1) }\" && tauri build --bundles nsis",
+    "package:windows:portable": "node -e \"if (process.platform !== 'win32') { console.error('Portable Windows builds can only be built on a Windows host.'); process.exit(1) }\" && tauri build --no-bundle && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows-portable.ps1",
     "debug:youtube": "cargo run --manifest-path src-tauri/Cargo.toml --example youtube_debug --"
   },
   "dependencies": {

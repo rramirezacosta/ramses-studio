@@ -98,13 +98,17 @@ Create distributable bundles (written to `src-tauri/target/release/bundle/`):
 | --- | --- | --- |
 | Linux | `make linux` | AppImage and RPM |
 | Windows | `make windows` (on a Windows host) | NSIS installer |
+| Windows portable | `npm run package:windows:portable` (on a Windows host) | Portable ZIP |
 
 Tauri bundles for the host OS only. On Linux or macOS, `make windows` exits with
 an error instead of silently building a Linux binary. The equivalent npm
 commands are `npm run package:linux` and `npm run package:windows`; CI builds
-the Windows installer on `windows-latest` when a `v*` tag is pushed. Tauri has no
-first-class Flatpak target; if you need one, wrap the Linux bundle with
-`flatpak-builder` as a separate step.
+the Windows installer and portable ZIP on `windows-latest` when a `v*` tag is
+pushed. The portable ZIP needs the Microsoft Edge WebView2 Runtime, which is
+included with Windows 11 and most Windows 10 systems; the NSIS installer remains
+available for users who prefer setup. Tauri has no first-class Flatpak target;
+the release workflow wraps the Linux Debian package with `flatpak-builder` and
+attaches a `.flatpak` bundle to tagged releases.
 
 The legacy Electron implementation is preserved on the `electron-legacy`
 branch for reference and maintenance; it is no longer built by this repository.

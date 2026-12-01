@@ -1,0 +1,27 @@
+id: com.ramses.multistem
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: ramses-studio
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=ipc
+  - --share=network
+  - --socket=pulseaudio
+modules:
+  - name: ramses-studio
+    buildsystem: simple
+    sources:
+      - type: file
+        path: ramses-studio.deb
+    build-commands:
+      - mkdir deb-extract
+      - ar -x ramses-studio.deb --output=deb-extract
+      - tar -C deb-extract -xf deb-extract/data.tar.*
+      - install -Dm755 deb-extract/usr/bin/ramses-studio /app/bin/ramses-studio
+      - mkdir -p /app/share/applications /app/share/icons/hicolor
+      - desktop_file="$(find deb-extract/usr/share/applications -maxdepth 1 -name '*.desktop' -print -quit)" && test -n "$desktop_file" && sed -i 's/^Icon=.*/Icon=ramses-studio/' "$desktop_file" && install -Dm644 "$desktop_file" /app/share/applications/com.ramses.multistem.desktop
+      - cp -a deb-extract/usr/share/icons/hicolor/. /app/share/icons/hicolor/
+      - if [ -d deb-extract/usr/lib/ramses-studio ]; then mkdir -p /app/lib && cp -a deb-extract/usr/lib/ramses-studio /app/lib/; fi
