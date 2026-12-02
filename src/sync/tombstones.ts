@@ -11,7 +11,8 @@ const PENDING_KEY = 'drive-sync-tombstones'
 
 export type PendingTombstones = Record<string, number>
 
-export const getPendingTombstones = async (): Promise<PendingTombstones> => (await getKv<PendingTombstones>(PENDING_KEY)) ?? {}
+export const getPendingTombstones = async (): Promise<PendingTombstones> =>
+  (await getKv<PendingTombstones>(PENDING_KEY)) ?? {}
 
 export async function recordTombstone(slug: string): Promise<void> {
   const pending = await getPendingTombstones()

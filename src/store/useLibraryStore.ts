@@ -5,7 +5,6 @@ import {
   getFile,
   isQuotaError,
   listSongs,
-  putFile,
   putFiles,
   putSong,
   renameSong,
@@ -14,6 +13,7 @@ import {
 import { newRecordId, type FileRecord, type RecordId, type SongPayload, type SongRecord } from '../db/types'
 import { clearTombstone, recordTombstone } from '../sync/tombstones'
 import type { Song } from '../types/audio'
+import { errorMessage } from '../utils/errorMessage'
 
 /**
  * The song library, persisted in IndexedDB. The store keeps the raw records
@@ -51,12 +51,20 @@ interface LibraryStore {
   /** Delete without recording a sync tombstone (used when the remote already deleted it). */
   deleteSongLocal: (name: string) => Promise<void>
   /** Store a song pulled from Drive, replacing any local copy of the same slug. */
-  upsertRemoteSong: (payload: SongPayload, files: Array<{ stemName: string; bytes: Uint8Array }>, cover?: Uint8Array) => Promise<Song>
+  upsertRemoteSong: (
+    payload: SongPayload,
+    files: Array<{ stemName: string; bytes: Uint8Array }>,
+    cover?: Uint8Array,
+  ) => Promise<Song>
   /**
    * Restore evicted stems (and optionally the cover) of a remote-only song
    * with freshly downloaded bytes, flipping it back to fully local.
    */
-  applyStemFiles: (name: string, files: Array<{ stemName: string; bytes: Uint8Array }>, cover?: Uint8Array) => Promise<Song>
+  applyStemFiles: (
+    name: string,
+    files: Array<{ stemName: string; bytes: Uint8Array }>,
+    cover?: Uint8Array,
+  ) => Promise<Song>
   /** Delete the local stem blobs of a backed-up song, keeping metadata + cover. */
   evictSong: (name: string) => Promise<void>
   /** Swap an updated record into the in-memory maps (used by the sync engine). */
@@ -85,16 +93,6 @@ export class LibraryQuotaError extends Error {
   }
 }
 
-async function putFileOrQuota(recordId: RecordId, name: string, mime: string, bytes: Uint8Array): Promise<void> {
-  try {
-    const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime })
-    await putFile({ id: recordId, name, mime, size: blob.size, createdAt: Date.now(), blob })
-  } catch (reason) {
-    if (isQuotaError(reason)) throw new LibraryQuotaError()
-    throw reason
-  }
-}
-
 /** Build a FileRecord from raw bytes without writing yet. */
 function buildFileRecord(recordId: RecordId, name: string, mime: string, bytes: Uint8Array): FileRecord {
   const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime })
@@ -103,7 +101,7 @@ function buildFileRecord(recordId: RecordId, name: string, mime: string, bytes: 
 
 /**
  * Write multiple files in a single batch transaction. Re-throws LibraryQuotaError
- * when the storage quota is exceeded, mirroring `putFileOrQuota` semantics.
+ * when the storage quota is exceeded, mirroring the single-file write semantics.
  */
 async function putFilesOrQuota(records: FileRecord[]): Promise<void> {
   if (records.length === 0) return
@@ -172,7 +170,10 @@ async function writeSongWithFiles(record: SongRecord, files: PendingFile[]): Pro
     const { records, covers } = useLibraryStore.getState()
     records.set(full.name, full)
     if (coverFileId && coverBytes) {
-      covers.set(full.name, URL.createObjectURL(new Blob([coverBytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })))
+      covers.set(
+        full.name,
+        URL.createObjectURL(new Blob([coverBytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })),
+      )
     }
     useLibraryStore.setState({ songs: buildUiSongs(records, covers) })
     return toUiSong(full, covers)
@@ -193,6 +194,11 @@ async function forgetSong(name: string): Promise<void> {
     covers.delete(name)
   }
   useLibraryStore.setState({ songs: buildUiSongs(records, covers) })
+}
+
+/** Read the current library snapshot without subscribing a component to the store. */
+export function getSongByName(name: string): Song | undefined {
+  return useLibraryStore.getState().songs.find((song) => song.name === name)
 }
 
 export const useLibraryStore = create<LibraryStore>((set, get) => ({
@@ -217,11 +223,13 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         records.set(next.name, next)
       }
       // Recreate cover object URLs for the session; blobs stay in IndexedDB.
-      await Promise.all([...records.values()].map(async (record) => {
-        if (!record.coverFileId || covers.has(record.name)) return
-        const file = await getFile(record.coverFileId)
-        if (file) covers.set(record.name, URL.createObjectURL(file.blob))
-      }))
+      await Promise.all(
+        [...records.values()].map(async (record) => {
+          if (!record.coverFileId || covers.has(record.name)) return
+          const file = await getFile(record.coverFileId)
+          if (file) covers.set(record.name, URL.createObjectURL(file.blob))
+        }),
+      )
       set({
         records,
         songs: buildUiSongs(records, covers),
@@ -231,7 +239,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     } catch (reason) {
       set({
         loading: false,
-        unavailable: reason instanceof Error ? reason.message : String(reason),
+        unavailable: errorMessage(reason, String(reason)),
       })
     }
   },
@@ -269,7 +277,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const file = await getFile(fileId)
     if (!file) throw new Error(`Missing stem data for "${stemName}".`)
     return file.blob.arrayBuffer()
-  },  touchSong: async (name, patch) => {
+  },
+  touchSong: async (name, patch) => {
     const record = get().records.get(name)
     if (!record) return
     const next = { ...record, ...patch, lastOpened: Date.now() }
@@ -353,7 +362,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       }
       // Write all stem files (and cover if present) in a single batch transaction.
       await putFilesOrQuota(fileRecords)
-      let next: SongRecord = { ...record, stems, ...(coverFileId ? { coverFileId } : {}), remoteOnly: false }
+      const next: SongRecord = { ...record, stems, ...(coverFileId ? { coverFileId } : {}), remoteOnly: false }
       next.size = await computeRecordSize(next)
       await putSong(next)
       get().records.set(name, next)
@@ -410,4 +419,3 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     set({ songs: buildUiSongs(get().records, get().covers) })
   },
 }))
-

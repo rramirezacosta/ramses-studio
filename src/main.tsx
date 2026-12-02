@@ -18,5 +18,10 @@ void Promise.resolve(useSettingsStore.persist.rehydrate())
   .then(() => ensureSystemLanguageStored())
   .catch(() => undefined)
   .finally(() => {
-    if (root) root.render(<StrictMode><App /></StrictMode>)
+    if (root)
+      root.render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      )
   })

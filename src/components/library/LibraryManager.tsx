@@ -1,6 +1,30 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AudioLines, ClefBass, CloudDownload, CloudOff, CloudUpload, Drum, FilePenLine, FilePlus2, GuitarElectric, HardDrive, HardDriveDownload, KeyboardMusic, MicVocal, Search, Trash2, Info, ArrowUpDown, X, Music, CheckCheck, Cloud, Play, ListOrdered, Clock4, Scale } from 'lucide-react'
+import {
+  AudioLines,
+  ClefBass,
+  CloudDownload,
+  CloudOff,
+  CloudUpload,
+  Drum,
+  FilePenLine,
+  GuitarElectric,
+  HardDrive,
+  HardDriveDownload,
+  KeyboardMusic,
+  MicVocal,
+  Search,
+  Trash2,
+  Info,
+  X,
+  Music,
+  CheckCheck,
+  Cloud,
+  ListOrdered,
+  Clock4,
+  Scale,
+} from 'lucide-react'
+import { useScrollIdle } from '../../hooks/useScrollIdle'
 import { useTranslation } from '../../i18n'
 import { parseSongName, songDisplayName } from '../../utils/songName'
 import type { Song } from '../../types/audio'
@@ -64,6 +88,8 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
   const [details, setDetails] = useState<Song | undefined>()
   const menuRef = useRef<HTMLDivElement | null>(null)
   const detailsRef = useRef<HTMLDivElement | null>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  useScrollIdle(gridRef)
 
   const normalizedQuery = query.trim().toLocaleLowerCase()
 
@@ -98,7 +124,6 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
 
   const toggleSelectAll = useCallback(() => {
     setSelected((prev) => {
-      const allNames = new Set(visibleSongs.map((s) => s.name))
       const allVisibleSelected = visibleSongs.length > 0 && visibleSongs.every((s) => prev.has(s.name))
       if (allVisibleSelected) {
         const next = new Set(prev)
@@ -117,7 +142,9 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
     const onPointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) dismiss()
     }
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') dismiss() }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss()
+    }
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('scroll', dismiss, true)
@@ -136,7 +163,9 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
     const onPointerDown = (event: PointerEvent) => {
       if (!detailsRef.current?.contains(event.target as Node)) dismiss()
     }
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') dismiss() }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss()
+    }
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('keydown', onKeyDown)
     return () => {
@@ -160,7 +189,10 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
     const units = ['KB', 'MB', 'GB', 'TB']
     let value = bytes / 1024
     let unit = 0
-    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1 }
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024
+      unit += 1
+    }
     return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
   }
 
@@ -176,26 +208,30 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
       <div className="library-manager-header">
         <h2 id="library-manager-title">{t('libraryManagement')}</h2>
         {onClose && (
-          <button type="button" className="library-manager-close" onClick={onClose} aria-label={t('close')}><X size={18} /></button>
+          <button type="button" className="library-manager-close" onClick={onClose} aria-label={t('close')}>
+            <X size={18} />
+          </button>
         )}
       </div>
 
       {(props.importing || props.downloading) && (
         <div className="library-progress-banner" role="status" aria-live="polite">
           <div className="library-progress-bar">
-            <div
-              className="library-progress-fill"
-              style={{ width: `${Math.round(progressPercent * 100)}%` }}
-            />
+            <div className="library-progress-fill" style={{ width: `${Math.round(progressPercent * 100)}%` }} />
           </div>
           <span className="library-progress-label">
             {props.importing
               ? t('libraryImportProgress', { percent: Math.round((props.importProgress ?? 0) * 100) })
-              : t('libraryDownloadProgress', { name: props.downloading?.name ?? '', percent: Math.round((props.downloading?.percent ?? 0) * 100) })}
+              : t('libraryDownloadProgress', {
+                  name: props.downloading?.name ?? '',
+                  percent: Math.round((props.downloading?.percent ?? 0) * 100),
+                })}
             {props.importStage ? ` · ${props.importStage}` : ''}
           </span>
           {props.importing && props.onCancelImport && (
-            <button type="button" className="library-progress-cancel" onClick={props.onCancelImport}>{t('cancel')}</button>
+            <button type="button" className="library-progress-cancel" onClick={props.onCancelImport}>
+              {t('cancel')}
+            </button>
           )}
         </div>
       )}
@@ -203,28 +239,56 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
       {!props.loading && props.songs.length > 0 && (
         <div className="library-summary" aria-label={t('libraryManagement')}>
           <span>{t('librarySummarySongs', { count: props.songs.length })}</span>
-          <span>{t('librarySummarySize', { size: formatBytes(props.songs.reduce((sum, song) => sum + (song.size ?? 0), 0)) })}</span>
-          <span>{props.remoteCount} {t('filterRemote').toLowerCase()}</span>
+          <span>
+            {t('librarySummarySize', {
+              size: formatBytes(props.songs.reduce((sum, song) => sum + (song.size ?? 0), 0)),
+            })}
+          </span>
+          <span>
+            {props.remoteCount} {t('filterRemote').toLowerCase()}
+          </span>
         </div>
       )}
 
       <div className="library-manager-toolbar">
         <label className="library-search">
           <Search size={15} aria-hidden="true" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('searchLibrary')} aria-label={t('searchLibraryAria')} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('searchLibrary')}
+            aria-label={t('searchLibraryAria')}
+          />
           {query && (
-            <button type="button" className="library-search-clear" onClick={() => setQuery('')} aria-label={t('clearFilters')}>
+            <button
+              type="button"
+              className="library-search-clear"
+              onClick={() => setQuery('')}
+              aria-label={t('clearFilters')}
+            >
               <X size={14} />
             </button>
           )}
         </label>
         <div className="library-filter-chips">
           {(['all', 'local', 'synced', 'remote'] as FilterKey[]).map((key) => {
-            const Icon = key === 'all' ? ListOrdered : key === 'local' ? HardDrive : key === 'synced' ? Cloud : CloudDownload
+            const Icon =
+              key === 'all' ? ListOrdered : key === 'local' ? HardDrive : key === 'synced' ? Cloud : CloudDownload
             return (
-              <button key={key} type="button" className={`filter-chip ${filter === key ? 'active' : ''}`} onClick={() => setFilter(key)}>
+              <button
+                key={key}
+                type="button"
+                className={`filter-chip ${filter === key ? 'active' : ''}`}
+                onClick={() => setFilter(key)}
+              >
                 <Icon size={12} />
-                {key === 'all' ? t('filterAll') : key === 'local' ? t('filterLocal') : key === 'synced' ? t('filterSynced') : t('filterRemote')}
+                {key === 'all'
+                  ? t('filterAll')
+                  : key === 'local'
+                    ? t('filterLocal')
+                    : key === 'synced'
+                      ? t('filterSynced')
+                      : t('filterRemote')}
               </button>
             )
           })}
@@ -233,14 +297,25 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
           {(['name', 'recent', 'size'] as SortKey[]).map((key) => {
             const Icon = key === 'name' ? ListOrdered : key === 'recent' ? Clock4 : Scale
             return (
-              <button key={key} type="button" className={`sort-pill ${sort === key ? 'active' : ''}`} onClick={() => setSort(key)} title={key === 'name' ? t('sortByName') : key === 'recent' ? t('sortByRecent') : t('sortBySize')}>
+              <button
+                key={key}
+                type="button"
+                className={`sort-pill ${sort === key ? 'active' : ''}`}
+                onClick={() => setSort(key)}
+                title={key === 'name' ? t('sortByName') : key === 'recent' ? t('sortByRecent') : t('sortBySize')}
+              >
                 <Icon size={13} />
               </button>
             )
           })}
         </div>
         {visibleSongs.length > 0 && (
-          <button type="button" className="library-select-all" onClick={toggleSelectAll} title={visibleSongs.every((s) => selected.has(s.name)) ? t('deselectAll') : t('selectAll')}>
+          <button
+            type="button"
+            className="library-select-all"
+            onClick={toggleSelectAll}
+            title={visibleSongs.every((s) => selected.has(s.name)) ? t('deselectAll') : t('selectAll')}
+          >
             <CheckCheck size={14} />
           </button>
         )}
@@ -281,40 +356,71 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
           </div>
         </div>
       ) : visibleSongs.length === 0 ? (
-<div className="empty-state library-no-matches">
-           <p>{t('noMatchingSongs')}</p>
-           <button type="button" className="library-clear-filters" onClick={() => { setQuery(''); setFilter('all') }}>{t('clearFilters')}</button>
-         </div>
+        <div className="empty-state library-no-matches">
+          <p>{t('noMatchingSongs')}</p>
+          <button
+            type="button"
+            className="library-clear-filters"
+            onClick={() => {
+              setQuery('')
+              setFilter('all')
+            }}
+          >
+            {t('clearFilters')}
+          </button>
+        </div>
       ) : (
-        <div className="library-manager-grid">
+        <div className="library-manager-grid" ref={gridRef}>
           {visibleSongs.map((song) => {
             const synced = props.syncedNames.has(song.name)
             const selectedRow = selected.has(song.name)
             const driveButtons = props.driveConnected ? (
               song.remoteOnly ? (
-                <button type="button" onClick={() => props.onDriveDownload(song)} title={t('driveDownloadSong')}><CloudDownload size={13} /></button>
+                <button type="button" onClick={() => props.onDriveDownload(song)} title={t('driveDownloadSong')}>
+                  <CloudDownload size={13} />
+                </button>
               ) : synced ? (
                 <>
-                  <button type="button" onClick={() => props.onDriveRemove(song)} title={t('driveSongRemove')}><CloudOff size={13} /></button>
-                  <button type="button" onClick={() => props.onEvict(song)} title={t('driveFreeSpace')}><HardDriveDownload size={13} /></button>
+                  <button type="button" onClick={() => props.onDriveRemove(song)} title={t('driveSongRemove')}>
+                    <CloudOff size={13} />
+                  </button>
+                  <button type="button" onClick={() => props.onEvict(song)} title={t('driveFreeSpace')}>
+                    <HardDriveDownload size={13} />
+                  </button>
                 </>
               ) : (
-                <button type="button" onClick={() => props.onDriveSync(song)} title={t('driveSongSync')}><CloudUpload size={13} /></button>
+                <button type="button" onClick={() => props.onDriveSync(song)} title={t('driveSongSync')}>
+                  <CloudUpload size={13} />
+                </button>
               )
             ) : null
             const { artist, title } = parseSongName(song.name)
             const hasCover = Boolean(song.cover)
             return (
-              <div key={song.name} className={`song-row ${song.name === props.activeSong ? 'active' : ''} ${selectedRow ? 'selected' : ''}`} aria-current={song.name === props.activeSong ? 'true' : undefined}>
+              <div
+                key={song.name}
+                className={`song-row ${song.name === props.activeSong ? 'active' : ''} ${selectedRow ? 'selected' : ''}`}
+                aria-current={song.name === props.activeSong ? 'true' : undefined}
+              >
                 <label className="song-select visible" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" checked={selectedRow} onChange={() => toggleSelect(song)} aria-label={songDisplayName(song.name)} />
+                  <input
+                    type="checkbox"
+                    checked={selectedRow}
+                    onChange={() => toggleSelect(song)}
+                    aria-label={songDisplayName(song.name)}
+                  />
                 </label>
                 <button className="song-card" title={songDisplayName(song.name)}>
                   <div className="song-card-cover-wrap">
                     {hasCover ? (
                       <img className="song-cover" src={song.cover} alt="" loading="lazy" />
                     ) : (
-                      <span className="song-cover song-cover-fallback" style={{ '--art-hue': artHue(song.name) } as React.CSSProperties}>{song.name.slice(0, 2).toUpperCase()}</span>
+                      <span
+                        className="song-cover song-cover-fallback"
+                        style={{ '--art-hue': artHue(song.name) } as React.CSSProperties}
+                      >
+                        {song.name.slice(0, 2).toUpperCase()}
+                      </span>
                     )}
                   </div>
                   <span className="song-card-meta">
@@ -332,14 +438,22 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
                         </span>
                       )}
                     </span>
-                    <small className="song-meta-extra">{formatBytes(song.size ?? 0)} · {formatDuration(song.duration)}</small>
+                    <small className="song-meta-extra">
+                      {formatBytes(song.size ?? 0)} · {formatDuration(song.duration)}
+                    </small>
                   </span>
                 </button>
                 <div className="library-manage-actions">
-                  <button type="button" onClick={() => setDetails(song)} title={t('songDetails')}><Info size={13} /></button>
+                  <button type="button" onClick={() => setDetails(song)} title={t('songDetails')}>
+                    <Info size={13} />
+                  </button>
                   {driveButtons}
-                  <button type="button" onClick={() => props.onRename(song)} title={t('rename')}><FilePenLine size={13} /></button>
-                  <button type="button" className="danger" onClick={() => props.onDelete(song)} title={t('delete')}><Trash2 size={13} /></button>
+                  <button type="button" onClick={() => props.onRename(song)} title={t('rename')}>
+                    <FilePenLine size={13} />
+                  </button>
+                  <button type="button" className="danger" onClick={() => props.onDelete(song)} title={t('delete')}>
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               </div>
             )
@@ -352,100 +466,213 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
           <span className="bulk-count">{t('selectedCount', { count: selected.size })}</span>
           <div className="bulk-actions">
             {props.onBulkSync && (
-              <button type="button" onClick={() => { props.onBulkSync!(selectedSongs); clearSelection() }} title={t('driveSongSync')}><CloudUpload size={13} /></button>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onBulkSync!(selectedSongs)
+                  clearSelection()
+                }}
+                title={t('driveSongSync')}
+              >
+                <CloudUpload size={13} />
+              </button>
             )}
             {props.onBulkDownload && selectedSongs.some((s) => s.remoteOnly) && (
-              <button type="button" onClick={() => { props.onBulkDownload!(selectedSongs); clearSelection() }} title={t('driveDownloadSong')}><CloudDownload size={13} /></button>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onBulkDownload!(selectedSongs)
+                  clearSelection()
+                }}
+                title={t('driveDownloadSong')}
+              >
+                <CloudDownload size={13} />
+              </button>
             )}
             {props.onBulkEvict && selectedSongs.some((s) => !s.remoteOnly && props.syncedNames.has(s.name)) && (
-              <button type="button" onClick={() => { props.onBulkEvict!(selectedSongs); clearSelection() }} title={t('driveFreeSpace')}><HardDriveDownload size={13} /></button>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onBulkEvict!(selectedSongs)
+                  clearSelection()
+                }}
+                title={t('driveFreeSpace')}
+              >
+                <HardDriveDownload size={13} />
+              </button>
             )}
-            <button type="button" className="danger" onClick={() => { props.onBulkDelete(selectedSongs); clearSelection() }} title={t('delete')}><Trash2 size={13} /></button>
-            <button type="button" onClick={clearSelection} title={t('cancel')}>✕</button>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                props.onBulkDelete(selectedSongs)
+                clearSelection()
+              }}
+              title={t('delete')}
+            >
+              <Trash2 size={13} />
+            </button>
+            <button type="button" onClick={clearSelection} title={t('cancel')}>
+              ✕
+            </button>
           </div>
         </div>
       )}
 
-      {menu && createPortal(
-        <div className="song-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} role="menu" tabIndex={-1}>
-          {props.syncedNames.has(menu.song.name) && !menu.song.remoteOnly && (
-            <button role="menuitem" onClick={() => { setMenu(undefined); props.onEvict(menu.song) }}>
-              <HardDriveDownload size={14} /> {t('driveFreeSpace')}
+      {menu &&
+        createPortal(
+          <div className="song-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} role="menu" tabIndex={-1}>
+            {props.syncedNames.has(menu.song.name) && !menu.song.remoteOnly && (
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setMenu(undefined)
+                  props.onEvict(menu.song)
+                }}
+              >
+                <HardDriveDownload size={14} /> {t('driveFreeSpace')}
+              </button>
+            )}
+            {props.driveConnected &&
+              (menu.song.remoteOnly ? (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(undefined)
+                    props.onDriveDownload(menu.song)
+                  }}
+                >
+                  <CloudDownload size={14} /> {t('driveDownloadSong')}
+                </button>
+              ) : props.syncedNames.has(menu.song.name) ? (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(undefined)
+                    props.onDriveRemove(menu.song)
+                  }}
+                >
+                  <CloudOff size={14} /> {t('driveSongRemove')}
+                </button>
+              ) : (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(undefined)
+                    props.onDriveSync(menu.song)
+                  }}
+                >
+                  <CloudUpload size={14} /> {t('driveSongSync')}
+                </button>
+              ))}
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(undefined)
+                props.onRename(menu.song)
+              }}
+            >
+              <FilePenLine size={14} /> {t('rename')}
             </button>
-          )}
-          {props.driveConnected && (menu.song.remoteOnly ? (
-            <button role="menuitem" onClick={() => { setMenu(undefined); props.onDriveDownload(menu.song) }}>
-              <CloudDownload size={14} /> {t('driveDownloadSong')}
+            <button
+              role="menuitem"
+              className="danger"
+              onClick={() => {
+                setMenu(undefined)
+                props.onDelete(menu.song)
+              }}
+            >
+              <Trash2 size={14} /> {t('delete')}
             </button>
-          ) : props.syncedNames.has(menu.song.name) ? (
-            <button role="menuitem" onClick={() => { setMenu(undefined); props.onDriveRemove(menu.song) }}>
-              <CloudOff size={14} /> {t('driveSongRemove')}
-            </button>
-          ) : (
-            <button role="menuitem" onClick={() => { setMenu(undefined); props.onDriveSync(menu.song) }}>
-              <CloudUpload size={14} /> {t('driveSongSync')}
-            </button>
-          ))}
-          <button role="menuitem" onClick={() => { setMenu(undefined); props.onRename(menu.song) }}>
-            <FilePenLine size={14} /> {t('rename')}
-          </button>
-          <button role="menuitem" className="danger" onClick={() => { setMenu(undefined); props.onDelete(menu.song) }}>
-            <Trash2 size={14} /> {t('delete')}
-          </button>
-        </div>,
-        document.body,
-      )}
+          </div>,
+          document.body,
+        )}
 
-      {details && createPortal(
-        <div className="dialog-backdrop" role="presentation" onClick={() => setDetails(undefined)}>
-          <div className="rename-dialog confirm-dialog details-dialog" ref={detailsRef} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
-            <div className="dialog-header"><h2>{songDisplayName(details.name)}</h2><button type="button" className="dialog-close" onClick={() => setDetails(undefined)} aria-label={t('close')}>×</button></div>
-            <div className="details-body">
-              <div className="details-cover-wrap">
-                {details.cover
-                  ? <img className="details-cover" src={details.cover} alt="" />
-                  : <span className="details-cover-fallback">{parseSongName(details.name).title.slice(0, 2).toUpperCase()}</span>
-                }
+      {details &&
+        createPortal(
+          <div className="dialog-backdrop" role="presentation" onClick={() => setDetails(undefined)}>
+            <div
+              className="rename-dialog confirm-dialog details-dialog"
+              ref={detailsRef}
+              onClick={(event) => event.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className="dialog-header">
+                <h2>{songDisplayName(details.name)}</h2>
+                <button
+                  type="button"
+                  className="dialog-close"
+                  onClick={() => setDetails(undefined)}
+                  aria-label={t('close')}
+                >
+                  ×
+                </button>
               </div>
-              <div className="details-info">
-                <div className="details-song-name">
-                  <strong>{parseSongName(details.name).title}</strong>
-                  <small>{parseSongName(details.name).artist ?? '—'}</small>
-                </div>
-                <dl className="details-meta">
-                  <dt>{t('duration')}</dt><dd>{formatDuration(details.duration)}</dd>
-                  <dt>{t('songSize')}</dt><dd>{formatBytes(details.size ?? 0)}</dd>
-                  <dt>{t('status')}</dt>
-                  <dd>
-                    <span className={`details-status-badge ${details.remoteOnly ? 'remote' : props.syncedNames.has(details.name) ? 'synced' : 'local'}`}>
-                      {details.remoteOnly ? t('driveRemoteSong') : props.syncedNames.has(details.name) ? t('driveSynced') : t('localOnlySong')}
+              <div className="details-body">
+                <div className="details-cover-wrap">
+                  {details.cover ? (
+                    <img className="details-cover" src={details.cover} alt="" />
+                  ) : (
+                    <span className="details-cover-fallback">
+                      {parseSongName(details.name).title.slice(0, 2).toUpperCase()}
                     </span>
-                  </dd>
-                  {details.lastOpened ? <><dt>{t('lastOpened')}</dt><dd>{new Date(details.lastOpened).toLocaleString()}</dd></> : null}
-                </dl>
-                <div className="details-stems-section">
-                  <span className="details-stems-label">{t('stemsCount', { count: details.stems.length })}</span>
-                  <span className="details-stems">
-                    {details.stems.map((stem) => {
-                      const StemIconComponent = stemIcons[stem as keyof typeof stemIcons] || Music;
-                      return (
-                        <span key={stem} className="details-stem-chip">
-                          <StemIconComponent className="details-stem-chip-icon" size={12} />
-                          {stem}
-                        </span>
-                      );
-                    })}
-                  </span>
+                  )}
+                </div>
+                <div className="details-info">
+                  <div className="details-song-name">
+                    <strong>{parseSongName(details.name).title}</strong>
+                    <small>{parseSongName(details.name).artist ?? '—'}</small>
+                  </div>
+                  <dl className="details-meta">
+                    <dt>{t('duration')}</dt>
+                    <dd>{formatDuration(details.duration)}</dd>
+                    <dt>{t('songSize')}</dt>
+                    <dd>{formatBytes(details.size ?? 0)}</dd>
+                    <dt>{t('status')}</dt>
+                    <dd>
+                      <span
+                        className={`details-status-badge ${details.remoteOnly ? 'remote' : props.syncedNames.has(details.name) ? 'synced' : 'local'}`}
+                      >
+                        {details.remoteOnly
+                          ? t('driveRemoteSong')
+                          : props.syncedNames.has(details.name)
+                            ? t('driveSynced')
+                            : t('localOnlySong')}
+                      </span>
+                    </dd>
+                    {details.lastOpened ? (
+                      <>
+                        <dt>{t('lastOpened')}</dt>
+                        <dd>{new Date(details.lastOpened).toLocaleString()}</dd>
+                      </>
+                    ) : null}
+                  </dl>
+                  <div className="details-stems-section">
+                    <span className="details-stems-label">{t('stemsCount', { count: details.stems.length })}</span>
+                    <span className="details-stems">
+                      {details.stems.map((stem) => {
+                        const StemIconComponent = stemIcons[stem as keyof typeof stemIcons] || Music
+                        return (
+                          <span key={stem} className="details-stem-chip">
+                            <StemIconComponent className="details-stem-chip-icon" size={12} />
+                            {stem}
+                          </span>
+                        )
+                      })}
+                    </span>
+                  </div>
                 </div>
               </div>
+              <div className="dialog-actions">
+                <button type="button" onClick={() => setDetails(undefined)}>
+                  {t('close')}
+                </button>
+              </div>
             </div>
-            <div className="dialog-actions">
-              <button type="button" onClick={() => setDetails(undefined)}>{t('close')}</button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 })

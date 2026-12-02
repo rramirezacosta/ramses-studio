@@ -16,7 +16,8 @@ export interface PracticeState {
 
 const KEY = 'practice-state'
 
-const loadAll = async (): Promise<Record<string, PracticeState>> => (await getKv<Record<string, PracticeState>>(KEY)) ?? {}
+const loadAll = async (): Promise<Record<string, PracticeState>> =>
+  (await getKv<Record<string, PracticeState>>(KEY)) ?? {}
 
 export const loadPracticeState = async (name: string): Promise<PracticeState | undefined> => (await loadAll())[name]
 
@@ -35,8 +36,9 @@ export async function deletePracticeState(name: string): Promise<void> {
 
 export async function renamePracticeState(oldName: string, newName: string): Promise<void> {
   const all = await loadAll()
-  if (!(oldName in all)) return
-  all[newName] = all[oldName]
+  const previous = all[oldName]
+  if (!previous) return
+  all[newName] = previous
   delete all[oldName]
   await setKv(KEY, all)
 }

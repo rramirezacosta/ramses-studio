@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { ModalDialog } from '../ui/ModalDialog'
 import { useTranslation } from '../../i18n'
-import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap'
 import type { ModelStatus } from '../../types/platform'
 
 interface ModelDownloadDialogProps {
@@ -19,39 +19,22 @@ function formatSize(bytes: number): string {
 /** Consent popup shown when the ONNX model is not installed yet. */
 export function ModelDownloadDialog({ status, progress, onConfirm, onCancel }: ModelDownloadDialogProps) {
   const t = useTranslation()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useDialogFocusTrap(dialogRef, true)
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && progress === undefined) onCancel()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onCancel, progress])
+  const panelRef = useRef<HTMLDivElement>(null)
 
   // The confirm button disappears once the download starts; keep focus in the dialog.
   useEffect(() => {
-    if (progress !== undefined) dialogRef.current?.focus()
+    if (progress !== undefined) panelRef.current?.focus()
   }, [progress])
 
   const size = formatSize(status.sizeBytes)
   return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onClick={() => { if (progress === undefined) onCancel() }}
+    <ModalDialog
+      onClose={onCancel}
+      dismissable={progress === undefined}
+      labelledBy="model-download-title"
+      describedBy="model-download-body"
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="rename-dialog confirm-dialog model-download-dialog no-close-dialog"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="model-download-title"
-        aria-describedby="model-download-body"
-      >
+      <div ref={panelRef} tabIndex={-1} className="rename-dialog confirm-dialog model-download-dialog no-close-dialog">
         <div className="dialog-header">
           <h2 id="model-download-title">{t('modelDownloadTitle')}</h2>
         </div>
@@ -59,7 +42,9 @@ export function ModelDownloadDialog({ status, progress, onConfirm, onCancel }: M
         <p className="model-download-disclaimer">{t('modelDownloadDisclaimer', { source: status.source })}</p>
         {progress === undefined ? (
           <div className="dialog-actions">
-            <button type="button" onClick={onCancel}>{t('modelDownloadLater')}</button>
+            <button type="button" onClick={onCancel}>
+              {t('modelDownloadLater')}
+            </button>
             <button type="button" autoFocus className="primary-button" onClick={onConfirm}>
               {t('modelDownloadConfirm', { size })}
             </button>
@@ -79,6 +64,6 @@ export function ModelDownloadDialog({ status, progress, onConfirm, onCancel }: M
           </div>
         )}
       </div>
-    </div>
+    </ModalDialog>
   )
 }

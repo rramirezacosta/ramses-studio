@@ -18,7 +18,8 @@ export const en = {
   splittingPercent: 'Splitting {percent}%',
   cpuInference: 'Using CPU for inference, it may take a while.',
   emptyStateTitle: 'Welcome to Ramses Studio',
-  emptyStateSubtitle: 'Start your music practice by importing your first song. We\'ll separate it into individual stems so you can practice along.',
+  emptyStateSubtitle:
+    "Start your music practice by importing your first song. We'll separate it into individual stems so you can practice along.",
   onboardingStep1Title: 'Import a song',
   onboardingStep1Desc: 'Add audio from your computer or a YouTube link.',
   onboardingStep2Title: 'Stems separated',
@@ -31,7 +32,8 @@ export const en = {
   welcomeAdjustVolume: 'Adjust volumes to hear any instrument clearly',
   welcomeExportMix: 'Export your custom mix as MP3',
   libraryEmptyTitle: 'Your library is empty',
-  libraryEmptySubtitle: 'Import a song to get started. Ramses Studio will separate it into individual stems for practice.',
+  libraryEmptySubtitle:
+    'Import a song to get started. Ramses Studio will separate it into individual stems for practice.',
   libraryEmptyHowItWorks: 'How it works',
   libraryEmptyStep1: 'Drop an audio file or paste a YouTube link',
   libraryEmptyStep2: 'AI separates the song into stems',
@@ -93,10 +95,13 @@ export const en = {
   bridgeError: 'The native bridge is unavailable. Restart the application with npm run dev.',
   readingLibraryFailed: 'Could not read the song library: {message}',
   ramWarningTitle: 'Low RAM Warning',
-  ramWarningBody: 'This application performs best with 64 GB of RAM for AI stem separation. Your system has {ram} GB. Processing may be slow or fail.',
+  ramWarningBody:
+    'This application performs best with 64 GB of RAM for AI stem separation. Your system has {ram} GB. Processing may be slow or fail.',
   modelDownloadTitle: 'AI model required',
-  modelDownloadBody: 'The AI model used to split stems is not installed. It will be downloaded from {source} ({size}), needs an internet connection, and is cached locally for future imports.',
-  modelDownloadDisclaimer: 'License notice: the weights are a third-party artifact from {source}. Ramses Studio does not redistribute or relicense them. The uploader declares the ONNX export MIT-licensed, but the original HTDemucs weights were described by their maintainer as outside the MIT license and intended for scientific use, and the training data includes MUSDB18-HQ, which carries non-commercial terms. Review those terms before commercial use. The download is pinned to a fixed revision and verified with SHA-256.',
+  modelDownloadBody:
+    'The AI model used to split stems is not installed. It will be downloaded from {source} ({size}), needs an internet connection, and is cached locally for future imports.',
+  modelDownloadDisclaimer:
+    'License notice: the weights are a third-party artifact from {source}. Ramses Studio does not redistribute or relicense them. The uploader declares the ONNX export MIT-licensed, but the original HTDemucs weights were described by their maintainer as outside the MIT license and intended for scientific use, and the training data includes MUSDB18-HQ, which carries non-commercial terms. Review those terms before commercial use. The download is pinned to a fixed revision and verified with SHA-256.',
   modelDownloadConfirm: 'Download model ({size})',
   modelDownloadLater: 'Download later',
   modelDownloadFailed: 'Could not download the AI model: {message}',
@@ -181,7 +186,7 @@ export const en = {
   duration: 'Duration',
   lastOpened: 'Last opened',
   errorBoundaryTitle: 'Something went wrong',
-  errorBoundaryRetry: 'Try again'
+  errorBoundaryRetry: 'Try again',
 }
 export const es: Partial<Record<keyof typeof en, string>> = {
   close: 'Cerrar',
@@ -203,7 +208,8 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   splittingPercent: 'Dividiendo {percent}%',
   cpuInference: 'Usando CPU para la inferencia, puede tardar un rato.',
   emptyStateTitle: 'Bienvenido a Ramses Studio',
-  emptyStateSubtitle: 'Comienza tu práctica musical importando tu primera canción. La separaremos en pistas individuales para que puedas practicar.',
+  emptyStateSubtitle:
+    'Comienza tu práctica musical importando tu primera canción. La separaremos en pistas individuales para que puedas practicar.',
   onboardingStep1Title: 'Importa una canción',
   onboardingStep1Desc: 'Añade audio desde tu equipo o un enlace de YouTube.',
   onboardingStep2Title: 'Pistas separadas',
@@ -216,7 +222,8 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   welcomeAdjustVolume: 'Ajusta volúmenes para escuchar cualquier instrumento claramente',
   welcomeExportMix: 'Exporta tu mezcla personalizada como MP3',
   libraryEmptyTitle: 'Tu biblioteca está vacía',
-  libraryEmptySubtitle: 'Importa una canción para comenzar. Ramses Studio la separará en pistas individuales para practicar.',
+  libraryEmptySubtitle:
+    'Importa una canción para comenzar. Ramses Studio la separará en pistas individuales para practicar.',
   libraryEmptyHowItWorks: 'Cómo funciona',
   libraryEmptyStep1: 'Arrastra un archivo de audio o pega un enlace de YouTube',
   libraryEmptyStep2: 'La IA separa la canción en pistas',
@@ -263,7 +270,8 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   keepBoth: 'Mantener ambos',
   deleteStemTitle: 'Eliminar pista',
   deleteSongBody: 'Esto elimina permanentemente "{name}" y todas sus pistas. Esto no se puede deshacer.',
-  deleteSongsBody: 'Esto elimina permanentemente {count} canciones y todas sus pistas. Esta acción no se puede deshacer.',
+  deleteSongsBody:
+    'Esto elimina permanentemente {count} canciones y todas sus pistas. Esta acción no se puede deshacer.',
   deleteStemBody: 'Esto elimina "{stem}" de "{song}". Esto no se puede deshacer.',
   importAudio: 'Importar audio',
   importAudioDescription: 'Elige un archivo de audio de tu equipo o extrae el audio de un video de YouTube.',
@@ -278,17 +286,21 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'El puente nativo no está disponible. Reinicia la aplicación con npm run dev.',
   readingLibraryFailed: 'No se pudo leer la biblioteca de canciones: {message}',
   ramWarningTitle: 'Advertencia de RAM baja',
-  ramWarningBody: 'Esta aplicación funciona mejor con 64 GB de RAM para la separación de pistas con IA. Tu sistema tiene {ram} GB. El procesamiento puede ser lento o fallar.',
+  ramWarningBody:
+    'Esta aplicación funciona mejor con 64 GB de RAM para la separación de pistas con IA. Tu sistema tiene {ram} GB. El procesamiento puede ser lento o fallar.',
   modelDownloadTitle: 'Modelo de IA requerido',
-  modelDownloadBody: 'El modelo de IA usado para separar pistas no está instalado. Se descargará desde {source} ({size}), requiere conexión a internet y se guarda localmente para futuras importaciones.',
-  modelDownloadDisclaimer: 'Aviso de licencia: los pesos son un artefacto de terceros de {source}. Ramses Studio no los redistribuye ni relicencia. El publicador declara la exportación ONNX con licencia MIT, pero el mantenedor original describió los pesos HTDemucs como ajenos a la licencia MIT y destinados a uso científico, y los datos de entrenamiento incluyen MUSDB18-HQ, que tiene términos no comerciales. Revisa esos términos antes de uso comercial. La descarga está fijada a una revisión concreta y se verifica con SHA-256.',
+  modelDownloadBody:
+    'El modelo de IA usado para separar pistas no está instalado. Se descargará desde {source} ({size}), requiere conexión a internet y se guarda localmente para futuras importaciones.',
+  modelDownloadDisclaimer:
+    'Aviso de licencia: los pesos son un artefacto de terceros de {source}. Ramses Studio no los redistribuye ni relicencia. El publicador declara la exportación ONNX con licencia MIT, pero el mantenedor original describió los pesos HTDemucs como ajenos a la licencia MIT y destinados a uso científico, y los datos de entrenamiento incluyen MUSDB18-HQ, que tiene términos no comerciales. Revisa esos términos antes de uso comercial. La descarga está fijada a una revisión concreta y se verifica con SHA-256.',
   modelDownloadConfirm: 'Descargar modelo ({size})',
   modelDownloadLater: 'Descargar más tarde',
   modelDownloadFailed: 'No se pudo descargar el modelo de IA: {message}',
   loadSongFailed: 'No se pudo cargar "{name}": {message}',
   unknownAudioLoadingError: 'Error desconocido al cargar el audio',
   importFailed: 'No se pudo separar el audio importado: {message}',
-  storageFull: 'No hay espacio de almacenamiento suficiente para guardar esta canción. Elimina algunas canciones e inténtalo de nuevo.',
+  storageFull:
+    'No hay espacio de almacenamiento suficiente para guardar esta canción. Elimina algunas canciones e inténtalo de nuevo.',
   driveSync: 'Google Drive',
   syncing: 'Sincronizando…',
   synced: 'Sincronizado',
@@ -333,7 +345,8 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   language: 'Idioma',
   version: 'Versión',
   about: 'Acerca de',
-  aboutDescription: 'Herramienta de práctica para músicos. Importa una canción, separa las pistas y practica tu instrumento.',
+  aboutDescription:
+    'Herramienta de práctica para músicos. Importa una canción, separa las pistas y practica tu instrumento.',
   aboutModel: 'La separación de pistas se realiza con modelos de IA locales.',
   aboutSource: 'Código fuente',
   aboutPrivacy: 'Política de privacidad',
@@ -366,7 +379,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
   duration: 'Duración',
   lastOpened: 'Última apertura',
   errorBoundaryTitle: 'Algo salió mal',
-  errorBoundaryRetry: 'Intentar de nuevo'
+  errorBoundaryRetry: 'Intentar de nuevo',
 }
 export const pt: Partial<Record<keyof typeof en, string>> = {
   close: 'Fechar',
@@ -388,7 +401,8 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
   splittingPercent: 'Separando {percent}%',
   cpuInference: 'Usando a CPU para inferência, pode demorar um pouco.',
   emptyStateTitle: 'Bem-vindo ao Ramses Studio',
-  emptyStateSubtitle: 'Comece sua prática musical importando sua primeira música. Separaremos em faixas individuais para você praticar.',
+  emptyStateSubtitle:
+    'Comece sua prática musical importando sua primeira música. Separaremos em faixas individuais para você praticar.',
   onboardingStep1Title: 'Importe uma música',
   onboardingStep1Desc: 'Adicione áudio do seu computador ou um link do YouTube.',
   onboardingStep2Title: 'Faixas separadas',
@@ -448,7 +462,8 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
   keepBoth: 'Manter ambos',
   deleteStemTitle: 'Excluir faixa',
   deleteSongBody: 'Isso exclui permanentemente "{name}" e todas as suas faixas. Isso não pode ser desfeito.',
-  deleteSongsBody: 'Isso exclui permanentemente {count} músicas e todas as suas faixas. Esta ação não pode ser desfeita.',
+  deleteSongsBody:
+    'Isso exclui permanentemente {count} músicas e todas as suas faixas. Esta ação não pode ser desfeita.',
   deleteStemBody: 'Isso exclui "{stem}" de "{song}". Isso não pode ser desfeito.',
   importAudio: 'Importar áudio',
   importAudioDescription: 'Escolha um arquivo de áudio do seu computador ou extraia o áudio de um vídeo do YouTube.',
@@ -463,17 +478,21 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'A ponte nativa não está disponível. Reinicie o aplicativo com npm run dev.',
   readingLibraryFailed: 'Não foi possível ler a biblioteca de músicas: {message}',
   ramWarningTitle: 'Aviso de RAM Baixo',
-  ramWarningBody: 'Este aplicativo funciona melhor com 64 GB de RAM para separação de faixas com IA. Seu sistema tem {ram} GB. O processamento pode ser lento ou falhar.',
+  ramWarningBody:
+    'Este aplicativo funciona melhor com 64 GB de RAM para separação de faixas com IA. Seu sistema tem {ram} GB. O processamento pode ser lento ou falhar.',
   modelDownloadTitle: 'Modelo de IA necessário',
-  modelDownloadBody: 'O modelo de IA usado para separar faixas não está instalado. Ele será baixado de {source} ({size}), requer conexão com a internet e é armazenado localmente para importações futuras.',
-  modelDownloadDisclaimer: 'Aviso de licença: os pesos são um artefato de terceiros de {source}. O Ramses Studio não os redistribui nem relicencia. O publicador declara a exportação ONNX como MIT, mas o mantenedor original descreveu os pesos HTDemucs como fora da licença MIT e destinados a uso científico, e os dados de treinamento incluem MUSDB18-HQ, que tem termos não comerciais. Revise esses termos antes de uso comercial. O download é fixado em uma revisão específica e verificado com SHA-256.',
+  modelDownloadBody:
+    'O modelo de IA usado para separar faixas não está instalado. Ele será baixado de {source} ({size}), requer conexão com a internet e é armazenado localmente para importações futuras.',
+  modelDownloadDisclaimer:
+    'Aviso de licença: os pesos são um artefato de terceiros de {source}. O Ramses Studio não os redistribui nem relicencia. O publicador declara a exportação ONNX como MIT, mas o mantenedor original descreveu os pesos HTDemucs como fora da licença MIT e destinados a uso científico, e os dados de treinamento incluem MUSDB18-HQ, que tem termos não comerciais. Revise esses termos antes de uso comercial. O download é fixado em uma revisão específica e verificado com SHA-256.',
   modelDownloadConfirm: 'Baixar modelo ({size})',
   modelDownloadLater: 'Baixar mais tarde',
   modelDownloadFailed: 'Não foi possível baixar o modelo de IA: {message}',
   loadSongFailed: 'Não foi possível carregar "{name}": {message}',
   unknownAudioLoadingError: 'Erro desconhecido ao carregar o áudio',
   importFailed: 'Não foi possível separar o áudio importado: {message}',
-  storageFull: 'Não há espaço de armazenamento suficiente para salvar esta música. Exclua algumas músicas e tente novamente.',
+  storageFull:
+    'Não há espaço de armazenamento suficiente para salvar esta música. Exclua algumas músicas e tente novamente.',
   driveSync: 'Google Drive',
   syncing: 'Sincronizando…',
   synced: 'Sincronizado',
@@ -518,7 +537,8 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
   language: 'Idioma',
   version: 'Versão',
   about: 'Sobre',
-  aboutDescription: 'Ferramenta de prática para músicos. Importe uma música, separe as faixas e pratique seu instrumento.',
+  aboutDescription:
+    'Ferramenta de prática para músicos. Importe uma música, separe as faixas e pratique seu instrumento.',
   aboutModel: 'A separação de faixas é feita por modelos de IA locais.',
   aboutSource: 'Código-fonte',
   aboutPrivacy: 'Política de privacidade',
@@ -551,7 +571,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
   duration: 'Duração',
   lastOpened: 'Última abertura',
   errorBoundaryTitle: 'Algo deu errado',
-  errorBoundaryRetry: 'Tentar novamente'
+  errorBoundaryRetry: 'Tentar novamente',
 }
 export const ru: Partial<Record<keyof typeof en, string>> = {
   close: 'Закрыть',
@@ -573,7 +593,8 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   splittingPercent: 'Разделение {percent}%',
   cpuInference: 'Используется CPU для инференса, это может занять время.',
   emptyStateTitle: 'Добро пожаловать в Ramses Studio',
-  emptyStateSubtitle: 'Начните музыкальную практику, импортировав первую песню. Мы разделим её на отдельные стеми для практики.',
+  emptyStateSubtitle:
+    'Начните музыкальную практику, импортировав первую песню. Мы разделим её на отдельные стеми для практики.',
   onboardingStep1Title: 'Импортируйте песню',
   onboardingStep1Desc: 'Добавьте аудио с компьютера или ссылку YouTube.',
   onboardingStep2Title: 'Стеми разделены',
@@ -648,10 +669,13 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'Мост приложения недоступен. Перезапустите приложение с npm run dev.',
   readingLibraryFailed: 'Не удалось прочитать библиотеку песен: {message}',
   ramWarningTitle: 'Предупреждение: мало оперативной памяти',
-  ramWarningBody: 'Это приложение работает лучше с 64 ГБ оперативной памяти для разделения стемов с помощью ИИ. В вашей системе {ram} ГБ. Обработка может быть медленной или завершиться ошибкой.',
+  ramWarningBody:
+    'Это приложение работает лучше с 64 ГБ оперативной памяти для разделения стемов с помощью ИИ. В вашей системе {ram} ГБ. Обработка может быть медленной или завершиться ошибкой.',
   modelDownloadTitle: 'Требуется модель ИИ',
-  modelDownloadBody: 'Модель ИИ для разделения стемов не установлена. Она будет загружена с {source} ({size}), требуется доступ в интернет, и она сохранится локально для будущих импортов.',
-  modelDownloadDisclaimer: 'Уведомление о лицензии: веса — сторонний артефакт из {source}. Ramses Studio не распространяет и не перелицензирует их. Автор публикации заявляет, что экспорт ONNX имеет лицензию MIT, но оригинальный автор описал веса HTDemucs как не относящиеся к MIT и предназначенные для научного использования, а обучающие данные включают MUSDB18-HQ с некоммерческими условиями. Изучите эти условия перед коммерческим использованием. Загрузка привязана к фиксированной ревизии и проверяется с помощью SHA-256.',
+  modelDownloadBody:
+    'Модель ИИ для разделения стемов не установлена. Она будет загружена с {source} ({size}), требуется доступ в интернет, и она сохранится локально для будущих импортов.',
+  modelDownloadDisclaimer:
+    'Уведомление о лицензии: веса — сторонний артефакт из {source}. Ramses Studio не распространяет и не перелицензирует их. Автор публикации заявляет, что экспорт ONNX имеет лицензию MIT, но оригинальный автор описал веса HTDemucs как не относящиеся к MIT и предназначенные для научного использования, а обучающие данные включают MUSDB18-HQ с некоммерческими условиями. Изучите эти условия перед коммерческим использованием. Загрузка привязана к фиксированной ревизии и проверяется с помощью SHA-256.',
   modelDownloadConfirm: 'Скачать модель ({size})',
   modelDownloadLater: 'Скачать позже',
   modelDownloadFailed: 'Не удалось загрузить модель ИИ: {message}',
@@ -703,7 +727,8 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   language: 'Язык',
   version: 'Версия',
   about: 'О программе',
-  aboutDescription: 'Инструмент для практики музыкантов. Импортируйте песню, разделите её на стеми и практикуйтесь на своём инструменте.',
+  aboutDescription:
+    'Инструмент для практики музыкантов. Импортируйте песню, разделите её на стеми и практикуйтесь на своём инструменте.',
   aboutModel: 'Разделение на стеми выполняется локальными ИИ-моделями.',
   aboutSource: 'Исходный код',
   aboutPrivacy: 'Политика конфиденциальности',
@@ -736,7 +761,7 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   duration: 'Длительность',
   lastOpened: 'Последнее открытие',
   errorBoundaryTitle: 'Что-то пошло не так',
-  errorBoundaryRetry: 'Повторить'
+  errorBoundaryRetry: 'Повторить',
 }
 export const ja: Partial<Record<keyof typeof en, string>> = {
   close: '閉じる',
@@ -776,7 +801,8 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
   libraryEmptyStep1: 'オーディオファイルをドロップするかYouTubeリンクを貼り付け',
   libraryEmptyStep2: 'AIが曲をステムに分離',
   libraryEmptyStep3: '曲を選択して練習を開始',
-  storageWarning: 'ストレージがほぼいっぱいです（使用率 {percent}%）。インポートの失敗を避けるため、空き容量を確保してください。',
+  storageWarning:
+    'ストレージがほぼいっぱいです（使用率 {percent}%）。インポートの失敗を避けるため、空き容量を確保してください。',
   pendingChanges: '{count}件の未同期の変更',
   conflictTitle: '同期の競合',
   conflictBody: '「{name}」がローカルとGoogle Driveの両方で変更されました。',
@@ -833,17 +859,21 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'ネイティブブリッジが利用できません。npm run dev でアプリを再起動してください。',
   readingLibraryFailed: '曲ライブラリを読み取れませんでした: {message}',
   ramWarningTitle: 'RAM不足の警告',
-  ramWarningBody: 'AIステム分離には64 GBのRAMが必要です。お使いのシステムは{ram} GBです。処理が遅くなるか失敗する可能性があります。',
+  ramWarningBody:
+    'AIステム分離には64 GBのRAMが必要です。お使いのシステムは{ram} GBです。処理が遅くなるか失敗する可能性があります。',
   modelDownloadTitle: 'AIモデルが必要です',
-  modelDownloadBody: 'ステム分離に使うAIモデルがインストールされていません。{source} からダウンロードします（{size}）。インターネット接続が必要で、今後の読み込みのためローカルに保存されます。',
-  modelDownloadDisclaimer: 'ライセンスに関する注意: 重みは {source} のサードパーティ製モデルです。Ramses Studio は再配布も再ライセンスも行いません。公開者は ONNX エクスポートを MIT ライセンスと表明していますが、元の HTDemucs の重みは保守者により MIT の対象外で科学研究用と説明されており、学習データには非商用条件のある MUSDB18-HQ が含まれています。商用利用前にこれらの条件を確認してください。ダウンロードは固定リビジョンに紐づき、SHA-256 で検証されます。',
+  modelDownloadBody:
+    'ステム分離に使うAIモデルがインストールされていません。{source} からダウンロードします（{size}）。インターネット接続が必要で、今後の読み込みのためローカルに保存されます。',
+  modelDownloadDisclaimer:
+    'ライセンスに関する注意: 重みは {source} のサードパーティ製モデルです。Ramses Studio は再配布も再ライセンスも行いません。公開者は ONNX エクスポートを MIT ライセンスと表明していますが、元の HTDemucs の重みは保守者により MIT の対象外で科学研究用と説明されており、学習データには非商用条件のある MUSDB18-HQ が含まれています。商用利用前にこれらの条件を確認してください。ダウンロードは固定リビジョンに紐づき、SHA-256 で検証されます。',
   modelDownloadConfirm: 'モデルをダウンロード ({size})',
   modelDownloadLater: '後でダウンロード',
   modelDownloadFailed: 'AIモデルをダウンロードできませんでした: {message}',
   loadSongFailed: '「{name}」を読み込めませんでした: {message}',
   unknownAudioLoadingError: 'オーディオ読み込みの不明なエラー',
   importFailed: 'インポートしたオーディオを分離できませんでした: {message}',
-  storageFull: 'この曲を保存するためのストレージ容量が不足しています。曲をいくつか削除してから、もう一度お試しください。',
+  storageFull:
+    'この曲を保存するためのストレージ容量が不足しています。曲をいくつか削除してから、もう一度お試しください。',
   driveSync: 'Google Drive',
   syncing: '同期中…',
   synced: '同期済み',
@@ -921,7 +951,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
   duration: '再生時間',
   lastOpened: '最後に開いた日時',
   errorBoundaryTitle: '問題が発生しました',
-  errorBoundaryRetry: '再試行'
+  errorBoundaryRetry: '再試行',
 }
 export const ko: Partial<Record<keyof typeof en, string>> = {
   close: '닫기',
@@ -1018,10 +1048,13 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
   bridgeError: '네이티브 브리지를 사용할 수 없습니다. npm run dev로 앱을 다시 시작하세요.',
   readingLibraryFailed: '노래 라이브러리를 읽을 수 없습니다: {message}',
   ramWarningTitle: 'RAM 부족 경고',
-  ramWarningBody: 'AI 스템 분리를 위해 64 GB의 RAM이 필요합니다. 시스템에는 {ram} GB가 있습니다. 처리가 느리거나 실패할 수 있습니다.',
+  ramWarningBody:
+    'AI 스템 분리를 위해 64 GB의 RAM이 필요합니다. 시스템에는 {ram} GB가 있습니다. 처리가 느리거나 실패할 수 있습니다.',
   modelDownloadTitle: 'AI 모델이 필요합니다',
-  modelDownloadBody: '스템 분리에 사용되는 AI 모델이 설치되지 않았습니다. {source}에서 다운로드하며({size}) 인터넷 연결이 필요하고 이후 가져오기를 위해 로컬에 저장됩니다.',
-  modelDownloadDisclaimer: '라이선스 고지: 가중치는 {source}의 서드파티 모델입니다. Ramses Studio는 이를 재배포하거나 재라이선스하지 않습니다. 업로더는 ONNX 내보내기를 MIT 라이선스로 명시했지만, 원본 HTDemucs 가중치는 유지보수자가 MIT 라이선스 밖이며 과학적 사용을 위해 의도되었다고 설명했고, 학습 데이터에는 비상업적 조건이 있는 MUSDB18-HQ가 포함되어 있습니다. 상업적 사용 전에 해당 조건을 검토하십시오. 다운로드는 고정 리비전에 고정되며 SHA-256으로 검증됩니다.',
+  modelDownloadBody:
+    '스템 분리에 사용되는 AI 모델이 설치되지 않았습니다. {source}에서 다운로드하며({size}) 인터넷 연결이 필요하고 이후 가져오기를 위해 로컬에 저장됩니다.',
+  modelDownloadDisclaimer:
+    '라이선스 고지: 가중치는 {source}의 서드파티 모델입니다. Ramses Studio는 이를 재배포하거나 재라이선스하지 않습니다. 업로더는 ONNX 내보내기를 MIT 라이선스로 명시했지만, 원본 HTDemucs 가중치는 유지보수자가 MIT 라이선스 밖이며 과학적 사용을 위해 의도되었다고 설명했고, 학습 데이터에는 비상업적 조건이 있는 MUSDB18-HQ가 포함되어 있습니다. 상업적 사용 전에 해당 조건을 검토하십시오. 다운로드는 고정 리비전에 고정되며 SHA-256으로 검증됩니다.',
   modelDownloadConfirm: '모델 다운로드 ({size})',
   modelDownloadLater: '나중에 다운로드',
   modelDownloadFailed: 'AI 모델을 다운로드할 수 없습니다: {message}',
@@ -1106,7 +1139,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
   duration: '재생 시간',
   lastOpened: '마지막으로 연 날짜',
   errorBoundaryTitle: '문제가 발생했습니다',
-  errorBoundaryRetry: '다시 시도'
+  errorBoundaryRetry: '다시 시도',
 }
 export const fr: Partial<Record<keyof typeof en, string>> = {
   close: 'Fermer',
@@ -1128,25 +1161,27 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   splittingPercent: 'Séparation {percent}%',
   cpuInference: 'Utilisation du CPU pour l’inférence, cela peut prendre du temps.',
   emptyStateTitle: 'Bienvenue dans Ramses Studio',
-  emptyStateSubtitle: 'Commencez votre pratique musicale en important votre première chanson. Nous la séparerons en pistes individuels.',
+  emptyStateSubtitle:
+    'Commencez votre pratique musicale en important votre première chanson. Nous la séparerons en pistes individuels.',
   onboardingStep1Title: 'Importez une chanson',
   onboardingStep1Desc: 'Ajoutez un audio depuis votre ordinateur ou un lien YouTube.',
   onboardingStep2Title: 'Pistes séparés',
-  onboardingStep2Desc: 'L\'IA sépare la chanson en voix, batterie, basse et plus.',
+  onboardingStep2Desc: "L'IA sépare la chanson en voix, batterie, basse et plus.",
   onboardingStep3Title: 'Pratiquez',
   onboardingStep3Desc: 'Mettez en sourdine, en boucle et ajustez les volumes pour pratiquer.',
   welcomeFeatureTitle: 'Que pouvez-vous faire ?',
   welcomeMuteStems: 'Mettez en sourdine les pistes pour pratiquer avec la chanson originale',
   welcomeLoopSection: 'Bouclez des sections pour maîtriser les passages difficiles',
-  welcomeAdjustVolume: 'Ajustez les volumes pour entendre clairement n\'importe quel instrument',
+  welcomeAdjustVolume: "Ajustez les volumes pour entendre clairement n'importe quel instrument",
   welcomeExportMix: 'Exportez votre mix personnalisé en MP3',
   libraryEmptyTitle: 'Votre bibliothèque est vide',
   libraryEmptySubtitle: 'Importez une chanson pour commencer. Ramses Studio la séparera en pistes individuels.',
   libraryEmptyHowItWorks: 'Comment ça marche',
   libraryEmptyStep1: 'Déposez un fichier audio ou collez un lien YouTube',
-  libraryEmptyStep2: 'L\'IA sépare la chanson en pistes',
+  libraryEmptyStep2: "L'IA sépare la chanson en pistes",
   libraryEmptyStep3: 'Sélectionnez une chanson et commencez à pratiquer',
-  storageWarning: 'Le stockage est presque plein ({percent} %). Libérez de l’espace pour éviter les échecs d’importation.',
+  storageWarning:
+    'Le stockage est presque plein ({percent} %). Libérez de l’espace pour éviter les échecs d’importation.',
   pendingChanges: '{count} modifications en attente',
   conflictTitle: 'Conflit de synchronisation',
   conflictBody: '« {name} » a été modifié à la fois localement et sur Google Drive.',
@@ -1188,7 +1223,8 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   keepBoth: 'Garder les deux',
   deleteStemTitle: 'Supprimer la piste',
   deleteSongBody: 'Cette action supprime définitivement « {name} » et toutes ses pistes. Elle est irréversible.',
-  deleteSongsBody: 'Cette action supprime définitivement {count} morceaux et toutes leurs pistes. Elle est irréversible.',
+  deleteSongsBody:
+    'Cette action supprime définitivement {count} morceaux et toutes leurs pistes. Elle est irréversible.',
   deleteStemBody: 'Cette action supprime « {stem} » de « {song} ». Elle est irréversible.',
   importAudio: 'Importer un audio',
   importAudioDescription: 'Choisissez un fichier audio sur votre ordinateur ou extrayez l’audio d’une vidéo YouTube.',
@@ -1203,10 +1239,13 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'Le pont natif est indisponible. Redémarrez l’application avec npm run dev.',
   readingLibraryFailed: 'Impossible de lire la bibliothèque de chansons : {message}',
   ramWarningTitle: 'Avertissement : mémoire RAM insuffisante',
-  ramWarningBody: 'Cette application fonctionne mieux avec 64 Go de RAM pour la séparation des pistes par IA. Votre système dispose de {ram} Go. Le traitement peut être lent ou échouer.',
+  ramWarningBody:
+    'Cette application fonctionne mieux avec 64 Go de RAM pour la séparation des pistes par IA. Votre système dispose de {ram} Go. Le traitement peut être lent ou échouer.',
   modelDownloadTitle: 'Modèle IA requis',
-  modelDownloadBody: 'Le modèle IA utilisé pour séparer les pistes n\'est pas installé. Il sera téléchargé depuis {source} ({size}), nécessite une connexion Internet et sera conservé localement pour les prochains imports.',
-  modelDownloadDisclaimer: 'Avis de licence : les poids proviennent d\'un modèle tiers, {source}. Ramses Studio ne les redistribue pas et ne les relicencie pas. L\'auteur du dépôt déclare l\'export ONNX sous licence MIT, mais le mainteneur d\'origine a indiqué que les poids HTDemucs étaient hors du cadre MIT et destinés à un usage scientifique ; les données d\'entraînement comprennent MUSDB18-HQ, soumis à des conditions non commerciales. Vérifiez ces conditions avant toute utilisation commerciale. Le téléchargement est épinglé à une révision fixe et vérifié par SHA-256.',
+  modelDownloadBody:
+    "Le modèle IA utilisé pour séparer les pistes n'est pas installé. Il sera téléchargé depuis {source} ({size}), nécessite une connexion Internet et sera conservé localement pour les prochains imports.",
+  modelDownloadDisclaimer:
+    "Avis de licence : les poids proviennent d'un modèle tiers, {source}. Ramses Studio ne les redistribue pas et ne les relicencie pas. L'auteur du dépôt déclare l'export ONNX sous licence MIT, mais le mainteneur d'origine a indiqué que les poids HTDemucs étaient hors du cadre MIT et destinés à un usage scientifique ; les données d'entraînement comprennent MUSDB18-HQ, soumis à des conditions non commerciales. Vérifiez ces conditions avant toute utilisation commerciale. Le téléchargement est épinglé à une révision fixe et vérifié par SHA-256.",
   modelDownloadConfirm: 'Télécharger le modèle ({size})',
   modelDownloadLater: 'Télécharger plus tard',
   modelDownloadFailed: 'Impossible de télécharger le modèle IA : {message}',
@@ -1227,9 +1266,9 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   driveSynced: 'Sauvegardé sur Google Drive',
   driveSongRemove: 'Retirer de Google Drive',
   driveSongSync: 'Synchroniser avec Google Drive',
-  driveFreeSpace: 'Libérer de l\'espace',
+  driveFreeSpace: "Libérer de l'espace",
   driveDownloadSong: 'Télécharger',
-  driveRemoteSong: 'Sur Google Drive : téléchargé à l\'ouverture',
+  driveRemoteSong: "Sur Google Drive : téléchargé à l'ouverture",
   driveSongOffline: 'Connectez Google Drive pour ouvrir cette chanson.',
   driveNeverSynced: 'Connecté — pas encore synchronisé',
   renameNeedsDrive: 'Connectez Google Drive pour renommer une chanson non téléchargée.',
@@ -1258,11 +1297,12 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   language: 'Langue',
   version: 'Version',
   about: 'À propos',
-  aboutDescription: 'Outil de pratique pour musiciens. Importez une chanson, séparez les pistes et pratiquez votre instrument.',
-  aboutModel: 'La séparation des pistes est réalisée par des modèles d\'IA locaux.',
+  aboutDescription:
+    'Outil de pratique pour musiciens. Importez une chanson, séparez les pistes et pratiquez votre instrument.',
+  aboutModel: "La séparation des pistes est réalisée par des modèles d'IA locaux.",
   aboutSource: 'Code source',
   aboutPrivacy: 'Politique de confidentialité',
-  aboutTerms: 'Conditions d\'utilisation',
+  aboutTerms: "Conditions d'utilisation",
   aboutLicense: 'Sous licence GNU General Public License v3.',
   updateAvailable: 'Mise à jour disponible',
   updateChecking: 'Vérification des mises à jour...',
@@ -1291,7 +1331,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   duration: 'Durée',
   lastOpened: 'Dernière ouverture',
   errorBoundaryTitle: 'Une erreur est survenue',
-  errorBoundaryRetry: 'Réessayer'
+  errorBoundaryRetry: 'Réessayer',
 }
 export const zh: Partial<Record<keyof typeof en, string>> = {
   close: '关闭',
@@ -1390,8 +1430,10 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
   ramWarningTitle: '内存不足警告',
   ramWarningBody: 'AI 音轨分离需要 64 GB 内存才能正常运行。您的系统有 {ram} GB。处理可能会变慢或失败。',
   modelDownloadTitle: '需要 AI 模型',
-  modelDownloadBody: '用于分离音轨的 AI 模型尚未安装。它将从 {source} 下载（{size}），需要联网，并会缓存在本地供以后导入使用。',
-  modelDownloadDisclaimer: '许可证声明：模型权重来自第三方 {source}。Ramses Studio 不重新分发也不重新授权这些权重。上传者声明 ONNX 导出采用 MIT 许可证，但原 HTDemucs 权重的维护者表示其不属于 MIT 许可证且用于科研目的，训练数据包含带有非商业条款的 MUSDB18-HQ。商业使用前请查看这些条款。下载固定到特定修订版本并通过 SHA-256 校验。',
+  modelDownloadBody:
+    '用于分离音轨的 AI 模型尚未安装。它将从 {source} 下载（{size}），需要联网，并会缓存在本地供以后导入使用。',
+  modelDownloadDisclaimer:
+    '许可证声明：模型权重来自第三方 {source}。Ramses Studio 不重新分发也不重新授权这些权重。上传者声明 ONNX 导出采用 MIT 许可证，但原 HTDemucs 权重的维护者表示其不属于 MIT 许可证且用于科研目的，训练数据包含带有非商业条款的 MUSDB18-HQ。商业使用前请查看这些条款。下载固定到特定修订版本并通过 SHA-256 校验。',
   modelDownloadConfirm: '下载模型（{size}）',
   modelDownloadLater: '稍后下载',
   modelDownloadFailed: '无法下载 AI 模型：{message}',
@@ -1476,7 +1518,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
   duration: '时长',
   lastOpened: '上次打开',
   errorBoundaryTitle: '出现了问题',
-  errorBoundaryRetry: '重试'
+  errorBoundaryRetry: '重试',
 }
 export const de: Partial<Record<keyof typeof en, string>> = {
   close: 'Schließen',
@@ -1498,7 +1540,8 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   splittingPercent: 'Trennung {percent}%',
   cpuInference: 'CPU wird für die Inferenz verwendet, das kann eine Weile dauern.',
   emptyStateTitle: 'Willkommen bei Ramses Studio',
-  emptyStateSubtitle: 'Beginne dein Musik-Training, indem du deinen ersten Song importierst. Wir trennen ihn in einzelne Stems.',
+  emptyStateSubtitle:
+    'Beginne dein Musik-Training, indem du deinen ersten Song importierst. Wir trennen ihn in einzelne Stems.',
   onboardingStep1Title: 'Song importieren',
   onboardingStep1Desc: 'Füge Audio von deinem Computer oder einen YouTube-Link hinzu.',
   onboardingStep2Title: 'Stems getrennt',
@@ -1512,7 +1555,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   welcomeExportMix: 'Deinen benutzerdefinierten Mix als MP3 exportieren',
   libraryEmptyTitle: 'Deine Bibliothek ist leer',
   libraryEmptySubtitle: 'Importiere einen Song, um zu beginnen. Ramses Studio trennt ihn in einzelne Stems.',
-  libraryEmptyHowItWorks: 'So funktioniert\'s',
+  libraryEmptyHowItWorks: "So funktioniert's",
   libraryEmptyStep1: 'Ziehe eine Audiodatei herein oder füge einen YouTube-Link ein',
   libraryEmptyStep2: 'KI trennt den Song in Stems',
   libraryEmptyStep3: 'Wähle einen Song und beginne zu üben',
@@ -1557,8 +1600,10 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   replaceSong: 'Ersetzen',
   keepBoth: 'Beide behalten',
   deleteStemTitle: 'Stem löschen',
-  deleteSongBody: 'Dies löscht „{name}“ und alle zugehörigen Stems endgültig. Dies kann nicht rückgängig gemacht werden.',
-  deleteSongsBody: 'Dies löscht dauerhaft {count} Songs und alle ihre Stems. Dies kann nicht rückgängig gemacht werden.',
+  deleteSongBody:
+    'Dies löscht „{name}“ und alle zugehörigen Stems endgültig. Dies kann nicht rückgängig gemacht werden.',
+  deleteSongsBody:
+    'Dies löscht dauerhaft {count} Songs und alle ihre Stems. Dies kann nicht rückgängig gemacht werden.',
   deleteStemBody: 'Dies löscht „{stem}“ aus „{song}“. Dies kann nicht rückgängig gemacht werden.',
   importAudio: 'Audio importieren',
   importAudioDescription: 'Wähle eine Audiodatei von deinem Computer oder extrahiere Audio aus einem YouTube-Video.',
@@ -1573,10 +1618,13 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'Die native Bridge ist nicht verfügbar. Starte die Anwendung mit npm run dev neu.',
   readingLibraryFailed: 'Songbibliothek konnte nicht gelesen werden: {message}',
   ramWarningTitle: 'Niedriger RAM-Speicher',
-  ramWarningBody: 'Diese Anwendung funktioniert am besten mit 64 GB RAM für die KI-Stem-Trennung. Ihr System hat {ram} GB. Die Verarbeitung kann langsam sein oder fehlschlagen.',
+  ramWarningBody:
+    'Diese Anwendung funktioniert am besten mit 64 GB RAM für die KI-Stem-Trennung. Ihr System hat {ram} GB. Die Verarbeitung kann langsam sein oder fehlschlagen.',
   modelDownloadTitle: 'KI-Modell erforderlich',
-  modelDownloadBody: 'Das für die Stem-Trennung verwendete KI-Modell ist nicht installiert. Es wird von {source} heruntergeladen ({size}), benötigt eine Internetverbindung und wird lokal für künftige Importe zwischengespeichert.',
-  modelDownloadDisclaimer: 'Lizenzhinweis: Die Gewichte stammen von einem Drittanbieter-Modell unter {source}. Ramses Studio verteilt sie nicht weiter und erteilt keine neue Lizenz. Der Veröffentlicher erklärt den ONNX-Export als MIT-lizenziert, jedoch beschrieb der ursprüngliche Maintainer die HTDemucs-Gewichte als nicht unter MIT fallend und für wissenschaftliche Nutzung vorgesehen; die Trainingsdaten enthalten MUSDB18-HQ mit nichtkommerziellen Bedingungen. Prüfen Sie diese Bedingungen vor kommerzieller Nutzung. Der Download ist an eine feste Revision gebunden und wird per SHA-256 verifiziert.',
+  modelDownloadBody:
+    'Das für die Stem-Trennung verwendete KI-Modell ist nicht installiert. Es wird von {source} heruntergeladen ({size}), benötigt eine Internetverbindung und wird lokal für künftige Importe zwischengespeichert.',
+  modelDownloadDisclaimer:
+    'Lizenzhinweis: Die Gewichte stammen von einem Drittanbieter-Modell unter {source}. Ramses Studio verteilt sie nicht weiter und erteilt keine neue Lizenz. Der Veröffentlicher erklärt den ONNX-Export als MIT-lizenziert, jedoch beschrieb der ursprüngliche Maintainer die HTDemucs-Gewichte als nicht unter MIT fallend und für wissenschaftliche Nutzung vorgesehen; die Trainingsdaten enthalten MUSDB18-HQ mit nichtkommerziellen Bedingungen. Prüfen Sie diese Bedingungen vor kommerzieller Nutzung. Der Download ist an eine feste Revision gebunden und wird per SHA-256 verifiziert.',
   modelDownloadConfirm: 'Modell herunterladen ({size})',
   modelDownloadLater: 'Später herunterladen',
   modelDownloadFailed: 'KI-Modell konnte nicht heruntergeladen werden: {message}',
@@ -1661,7 +1709,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   duration: 'Dauer',
   lastOpened: 'Zuletzt geöffnet',
   errorBoundaryTitle: 'Etwas ist schiefgelaufen',
-  errorBoundaryRetry: 'Erneut versuchen'
+  errorBoundaryRetry: 'Erneut versuchen',
 }
 export const eo: Partial<Record<keyof typeof en, string>> = {
   close: 'Fermi',
@@ -1683,7 +1731,8 @@ export const eo: Partial<Record<keyof typeof en, string>> = {
   splittingPercent: 'Disigo {percent}%',
   cpuInference: 'La CPU estas uzata por la inferenco; tio povas daŭri iom.',
   emptyStateTitle: 'Bonvenon al Ramses Studio',
-  emptyStateSubtitle: 'Komencu vian muzikan praktikon importante vian unuan kanton. Ni disigos ĝin en individuajn stemoj.',
+  emptyStateSubtitle:
+    'Komencu vian muzikan praktikon importante vian unuan kanton. Ni disigos ĝin en individuajn stemoj.',
   onboardingStep1Title: 'Importi kanton',
   onboardingStep1Desc: 'Aldonu aŭdion de via komputilo aŭ YouTube-ligilon.',
   onboardingStep2Title: 'Stems disigitaj',
@@ -1743,7 +1792,8 @@ export const eo: Partial<Record<keyof typeof en, string>> = {
   keepBoth: 'Teni ambaŭ',
   deleteStemTitle: 'Forigi stemon',
   deleteSongBody: 'Tio ĉi definitive forigas „{name}" kaj ĉiujn ĝiajn stemojn. Tio ne povas esti malfarita.',
-  deleteSongsBody: 'Ĉi tio permanente forigas {count} kantojn kaj ĉiujn iliajn stemojn. Tiu ago ne povas esti nuligita.',
+  deleteSongsBody:
+    'Ĉi tio permanente forigas {count} kantojn kaj ĉiujn iliajn stemojn. Tiu ago ne povas esti nuligita.',
   deleteStemBody: 'Tio ĉi forigas „{stem}" el „{song}". Tio ne povas esti malfarita.',
   importAudio: 'Importi aŭdion',
   importAudioDescription: 'Elektu audiodosieron de via komputilo aŭ ekstraktu la aŭdion de YouTube-video.',
@@ -1758,10 +1808,13 @@ export const eo: Partial<Record<keyof typeof en, string>> = {
   bridgeError: 'La denaska ponto ne disponeblas. Restartigu la aplikaĵon per npm run dev.',
   readingLibraryFailed: 'Ne eblis legi la kantobibliotekon: {message}',
   ramWarningTitle: 'Malalta RAM-averto',
-  ramWarningBody: 'Ĉi tiu aplikaĵo funkcias plej bone kun 64 GB da RAM por AI-stem-disigo. Via sistemo havas {ram} GB. Prilaborado povas esti malrapida aŭ malsukcesi.',
+  ramWarningBody:
+    'Ĉi tiu aplikaĵo funkcias plej bone kun 64 GB da RAM por AI-stem-disigo. Via sistemo havas {ram} GB. Prilaborado povas esti malrapida aŭ malsukcesi.',
   modelDownloadTitle: 'AI-modelo necesas',
-  modelDownloadBody: 'La AI-modelo uzata por disigi trakojn ne estas instalita. Ĝi elŝutiĝos el {source} ({size}), bezonas interretan konekton kaj estas konservata loke por estontaj importoj.',
-  modelDownloadDisclaimer: 'Licenca avizo: la pezoj estas triaparta modelo de {source}. Ramses Studio ne redistribuas nek relikencias ilin. La eldonisto deklaras la ONNX-eksporton MIT-licencita, sed la origina prizorganto priskribis la HTDemucs-pezojn kiel ekster MIT kaj celitajn por scienca uzo, kaj la trejnaj datumoj inkluzivas MUSDB18-HQ kun nekomercaj kondiĉoj. Kontrolu tiujn kondiĉojn antaŭ komerca uzo. La elŝuto estas fiksita al revizio kaj kontrolita per SHA-256.',
+  modelDownloadBody:
+    'La AI-modelo uzata por disigi trakojn ne estas instalita. Ĝi elŝutiĝos el {source} ({size}), bezonas interretan konekton kaj estas konservata loke por estontaj importoj.',
+  modelDownloadDisclaimer:
+    'Licenca avizo: la pezoj estas triaparta modelo de {source}. Ramses Studio ne redistribuas nek relikencias ilin. La eldonisto deklaras la ONNX-eksporton MIT-licencita, sed la origina prizorganto priskribis la HTDemucs-pezojn kiel ekster MIT kaj celitajn por scienca uzo, kaj la trejnaj datumoj inkluzivas MUSDB18-HQ kun nekomercaj kondiĉoj. Kontrolu tiujn kondiĉojn antaŭ komerca uzo. La elŝuto estas fiksita al revizio kaj kontrolita per SHA-256.',
   modelDownloadConfirm: 'Elŝuti modelon ({size})',
   modelDownloadLater: 'Elŝuti poste',
   modelDownloadFailed: 'Ne povis elŝuti la AI-modelon: {message}',
@@ -1846,5 +1899,5 @@ export const eo: Partial<Record<keyof typeof en, string>> = {
   duration: 'Daŭro',
   lastOpened: 'Laste malfermita',
   errorBoundaryTitle: 'Io misfunkciis',
-  errorBoundaryRetry: 'Provi denove'
+  errorBoundaryRetry: 'Provi denove',
 }

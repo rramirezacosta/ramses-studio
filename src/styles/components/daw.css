@@ -258,6 +258,20 @@
 .track-lane:hover {
   background: rgba(255, 255, 255, 0.028);
 }
+/* Off-screen drag image: the browser snapshots it, so keep it small and simple. */
+.track-drag-preview {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  border-radius: var(--radius-sm);
+  background: rgba(28, 31, 52, 0.95);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  pointer-events: none;
+}
 .track-lane.dragging {
   z-index: 2;
   background: color-mix(in srgb, var(--accent) 14%, transparent);

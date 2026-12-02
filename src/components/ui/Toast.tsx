@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
-let toastId = 0
-
 export type ToastType = 'success' | 'error' | 'info'
 
 export interface Toast {

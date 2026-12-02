@@ -1,8 +1,18 @@
-import { create, type StoreApi } from 'zustand'
-import { syncLibrary, lastSyncedAt, syncedSongNames, removeSongFromDrive, backupSongToDrive, downloadSongToLibrary, renameSongOnDrive, canEvictSong } from '../sync/sync'
+import { create } from 'zustand'
+import {
+  syncLibrary,
+  lastSyncedAt,
+  syncedSongNames,
+  removeSongFromDrive,
+  backupSongToDrive,
+  downloadSongToLibrary,
+  renameSongOnDrive,
+  canEvictSong,
+} from '../sync/sync'
 import { useLibraryStore } from './useLibraryStore'
 import { getFile } from '../db/db'
 import { clearTombstone } from '../sync/tombstones'
+import { errorMessage } from '../utils/errorMessage'
 
 /**
  * Google Drive sync state: connection, last sync time, and scheduling.
@@ -85,7 +95,10 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     for (const record of useLibraryStore.getState().records.values()) {
       songStatusMap[record.name] = { status: synced.has(record.name) ? 'synced' : 'pending', updatedAt: Date.now() }
     }
-    set({ songStatus: songStatusMap, pendingChanges: [...useLibraryStore.getState().records.values()].filter((r) => !synced.has(r.name)).length })
+    set({
+      songStatus: songStatusMap,
+      pendingChanges: [...useLibraryStore.getState().records.values()].filter((r) => !synced.has(r.name)).length,
+    })
     get().scheduleSync()
   },
 
@@ -100,7 +113,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     } catch (reason) {
       // A cancelled sign-in popup is a normal outcome, not an error.
       if (reason instanceof Error && /cancel/i.test(reason.message)) return
-      set({ error: reason instanceof Error ? reason.message : String(reason) })
+      set({ error: errorMessage(reason, String(reason)) })
     }
   },
 
@@ -110,14 +123,15 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ connected: false, account: undefined, lastSyncedAt: undefined, error: undefined })
   },
 
-  syncNow: async (auto) => {
+  syncNow: async (_auto) => {
     if (get().syncing || !get().connected) return
     set({ syncing: true, error: undefined })
     try {
       const result = await syncLibrary()
       const status = { ...get().songStatus }
       for (const name of result.syncedNames) status[name] = { status: 'synced', updatedAt: Date.now() }
-      for (const name of result.conflicts) status[name] = { status: 'pending', error: 'Conflict', updatedAt: Date.now() }
+      for (const name of result.conflicts)
+        status[name] = { status: 'pending', error: 'Conflict', updatedAt: Date.now() }
       set({
         lastSyncedAt: Date.now(),
         syncedNames: result.syncedNames,
@@ -126,7 +140,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
         songStatus: status,
       })
     } catch (reason) {
-      set({ error: reason instanceof Error ? reason.message : String(reason) })
+      set({ error: errorMessage(reason, String(reason)) })
     } finally {
       set({ syncing: false })
     }
@@ -159,7 +173,9 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     const total = records.length
     let done = 0
     for (const record of records) {
-      await downloadSongToLibrary(record.name, (percent) => onProgress?.(record.name, total ? (done + percent) / total : 1))
+      await downloadSongToLibrary(record.name, (percent) =>
+        onProgress?.(record.name, total ? (done + percent) / total : 1),
+      )
       done += 1
       onProgress?.(record.name, total ? done / total : 1)
     }
@@ -208,7 +224,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
         set({ conflicts: get().conflicts.filter((item) => item !== name) })
       }
     } catch (reason) {
-      set({ error: reason instanceof Error ? reason.message : String(reason) })
+      set({ error: errorMessage(reason, String(reason)) })
     }
   },
 
@@ -219,7 +235,8 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ pendingChanges: pending })
     const status = { ...get().songStatus }
     for (const record of useLibraryStore.getState().records.values()) {
-      if (!status[record.name]) status[record.name] = { status: synced.has(record.name) ? 'synced' : 'pending', updatedAt: Date.now() }
+      if (!status[record.name])
+        status[record.name] = { status: synced.has(record.name) ? 'synced' : 'pending', updatedAt: Date.now() }
     }
     set({ songStatus: status })
     autoSyncTimer = setTimeout(() => {
@@ -238,14 +255,14 @@ async function runSync(
   set: (partial: Partial<SyncStore>) => void,
   get: () => SyncStore,
   action: () => Promise<Set<string>>,
-  auto = false,
+  _auto = false,
 ): Promise<void> {
   set({ syncing: true, error: undefined })
   try {
     const syncedNames = await action()
     set({ lastSyncedAt: Date.now(), syncedNames })
   } catch (reason) {
-    set({ error: reason instanceof Error ? reason.message : String(reason) })
+    set({ error: errorMessage(reason, String(reason)) })
   } finally {
     set({ syncing: false })
   }

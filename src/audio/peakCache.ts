@@ -11,7 +11,7 @@ interface CacheValue {
   version: number
 }
 
-let cache = new WeakMap<AudioBuffer, Map<number, CacheValue>>()
+const cache = new WeakMap<AudioBuffer, Map<number, CacheValue>>()
 const pending = new WeakMap<AudioBuffer, Map<number, Promise<PeakEntry[]>>>()
 let cacheVersion = 0
 

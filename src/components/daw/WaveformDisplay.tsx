@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ensurePeaks, type PeakEntry } from '../../audio/peakCache'
 import { useTranslation } from '../../i18n'
-import { useTransportStore } from '../../store/useTransportStore'
+import { useCurrentTime } from '../../store/transportClock'
 
 interface Props {
   buffer: AudioBuffer
@@ -15,12 +15,21 @@ interface Props {
 }
 
 const Playhead = memo(function Playhead({ duration }: { duration: number }) {
-  const currentTime = useTransportStore((store) => store.currentTime)
+  const currentTime = useCurrentTime()
   if (duration <= 0) return null
   return <div className="waveform-playhead" style={{ left: `${(currentTime / duration) * 100}%` }} />
 })
 
-export const WaveformDisplay = memo(function WaveformDisplay({ buffer, color, duration, onSeek, loopRange, onRangeChange, onRangeCommit, onClearRange }: Props) {
+export const WaveformDisplay = memo(function WaveformDisplay({
+  buffer,
+  color,
+  duration,
+  onSeek,
+  loopRange,
+  onRangeChange,
+  onRangeCommit,
+  onClearRange,
+}: Props) {
   const t = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const dragStart = useRef<number>()
@@ -83,7 +92,8 @@ export const WaveformDisplay = memo(function WaveformDisplay({ buffer, color, du
     const center = pixelHeight / 2
 
     // Compute loop range in CSS pixel coordinates for dimming
-    let loopLeft = -1, loopRight = -1
+    let loopLeft = -1,
+      loopRight = -1
     if (loopRange && duration > 0) {
       loopLeft = (loopRange[0] / duration) * width
       loopRight = (loopRange[1] / duration) * width
@@ -97,7 +107,7 @@ export const WaveformDisplay = memo(function WaveformDisplay({ buffer, color, du
     const tempCtx = tempCanvas.getContext('2d')!
     tempCtx.fillStyle = color
     tempCtx.fillRect(0, 0, 1, 1)
-    const [r, g, b] = tempCtx.getImageData(0, 0, 1, 1).data
+    const [r = 255, g = 255, b = 255] = tempCtx.getImageData(0, 0, 1, 1).data
 
     // Build ImageData buffer for the entire waveform in a single pass
     const imageData = context.createImageData(pixelWidth, pixelHeight)
@@ -121,7 +131,9 @@ export const WaveformDisplay = memo(function WaveformDisplay({ buffer, color, du
     // CSS pixel column; spread each column across its device-pixel slice.
     const peakLen = peaks.length
     for (let index = 0; index < peakLen; index += 1) {
-      const { min, max } = peaks[index]
+      const peak = peaks[index]
+      if (!peak) continue
+      const { min, max } = peak
       const yTop = Math.max(0, Math.floor(center + min * center))
       const yBottom = Math.min(pixelHeight - 1, Math.floor(center + max * center))
 
@@ -150,9 +162,10 @@ export const WaveformDisplay = memo(function WaveformDisplay({ buffer, color, du
     return Math.max(0, Math.min(((event.clientX - bounds.left) / bounds.width) * duration, duration))
   }
 
-  const loopStyle = loopRange && duration > 0
-    ? { left: `${(loopRange[0] / duration) * 100}%`, width: `${((loopRange[1] - loopRange[0]) / duration) * 100}%` }
-    : undefined
+  const loopStyle =
+    loopRange && duration > 0
+      ? { left: `${(loopRange[0] / duration) * 100}%`, width: `${((loopRange[1] - loopRange[0]) / duration) * 100}%` }
+      : undefined
 
   const finishRangeSelection = (event: PointerEvent<HTMLDivElement>) => {
     if (dragStart.current === undefined) return
@@ -167,20 +180,30 @@ export const WaveformDisplay = memo(function WaveformDisplay({ buffer, color, du
     dragStart.current = undefined
   }
 
-  return <div className="waveform-container" title={t('dragToLoopRange')} onContextMenu={(event) => {
-    event.preventDefault()
-    onClearRange()
-  }} onPointerDown={(event) => {
-    if (event.button !== 0) return
-    dragStart.current = timeAt(event)
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }} onPointerMove={(event) => {
-    if (dragStart.current === undefined) return
-    const end = timeAt(event)
-    onRangeChange([Math.min(dragStart.current, end), Math.max(dragStart.current, end)])
-  }} onPointerUp={finishRangeSelection} onPointerCancel={finishRangeSelection}>
-    <canvas ref={canvas} className="waveform" />
-    {loopStyle && <div className="loop-selection" style={loopStyle} />}
-    <Playhead duration={duration} />
-  </div>
+  return (
+    <div
+      className="waveform-container"
+      title={t('dragToLoopRange')}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onClearRange()
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        dragStart.current = timeAt(event)
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        if (dragStart.current === undefined) return
+        const end = timeAt(event)
+        onRangeChange([Math.min(dragStart.current, end), Math.max(dragStart.current, end)])
+      }}
+      onPointerUp={finishRangeSelection}
+      onPointerCancel={finishRangeSelection}
+    >
+      <canvas ref={canvas} className="waveform" />
+      {loopStyle && <div className="loop-selection" style={loopStyle} />}
+      <Playhead duration={duration} />
+    </div>
+  )
 })

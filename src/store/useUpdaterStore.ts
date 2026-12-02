@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
-export type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'not-available' | 'portable' | 'error'
+export type UpdateStatus =
+  'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'not-available' | 'portable' | 'error'
 
 interface UpdaterStore {
   status: UpdateStatus

@@ -34,14 +34,20 @@ class ErrorBoundaryInner extends Component<ErrorBoundaryInnerProps, ErrorBoundar
 
   render() {
     if (this.state.hasError) {
-      return this.props.fallback ?? (
-        <div className="error-boundary" role="alert">
-          <h2>{this.props.t('errorBoundaryTitle')}</h2>
-          <pre>{this.state.error?.message ?? String(this.state.error)}</pre>
-          <button type="button" className="primary-button" onClick={() => this.setState({ hasError: false, error: null })}>
-            {this.props.t('errorBoundaryRetry')}
-          </button>
-        </div>
+      return (
+        this.props.fallback ?? (
+          <div className="error-boundary" role="alert">
+            <h2>{this.props.t('errorBoundaryTitle')}</h2>
+            <pre>{this.state.error?.message ?? String(this.state.error)}</pre>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => this.setState({ hasError: false, error: null })}
+            >
+              {this.props.t('errorBoundaryRetry')}
+            </button>
+          </div>
+        )
       )
     }
     return this.props.children

@@ -25,10 +25,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       // in workers. Hand the buffer back so the renderer can decode it with a
       // regular AudioContext instead of failing the whole import.
       if (typeof OfflineAudioContext === 'undefined') {
-        self.postMessage(
-          { type: 'decode-on-main', id: message.id, buffer: message.buffer },
-          [message.buffer],
-        )
+        self.postMessage({ type: 'decode-on-main', id: message.id, buffer: message.buffer }, [message.buffer])
         return
       }
       const context = new OfflineAudioContext(1, 1, 44100)
@@ -63,8 +60,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         const end = Math.min(start + blockSize, length)
         for (let channelIndex = 0; channelIndex < channels.length; channelIndex += 1) {
           const data = channels[channelIndex]
+          if (!data) continue
           for (let index = start; index < end && index < data.length; index += 1) {
             const sample = data[index]
+            if (sample === undefined) continue
             if (sample < min) min = sample
             if (sample > max) max = sample
           }

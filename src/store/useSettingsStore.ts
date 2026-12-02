@@ -23,7 +23,8 @@ const LEGACY_STORAGE_KEY = 'ramses-studio-language'
 
 const matchLocale = (locale: unknown): Language | undefined => {
   if (typeof locale !== 'string') return undefined
-  const code = locale.split('-')[0].toLowerCase()
+  const code = locale.split('-')[0]?.toLowerCase()
+  if (!code) return undefined
   return availableLanguages.has(code as Language) ? (code as Language) : undefined
 }
 

@@ -7,6 +7,7 @@ export function generatePeaks(buffer: AudioBuffer, columns: number) {
     const start = column * blockSize
     for (let index = start; index < Math.min(start + blockSize, data.length); index += 1) {
       const sample = data[index]
+      if (sample === undefined) continue
       min = Math.min(min, sample)
       max = Math.max(max, sample)
     }

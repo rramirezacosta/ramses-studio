@@ -3,10 +3,7 @@ const DEFAULT_KBPS = 192
 type WorkerResponse = { ok: true; mp3: ArrayBuffer } | { ok: false; error: string }
 
 /** Encode a 16-bit stereo WAV to MP3 off the main thread. */
-export async function encodeMp3(
-  wav: Uint8Array | ArrayBuffer,
-  signal?: AbortSignal,
-): Promise<Uint8Array> {
+export async function encodeMp3(wav: Uint8Array | ArrayBuffer, signal?: AbortSignal): Promise<Uint8Array> {
   if (signal?.aborted) throw new DOMException('Encoding aborted.', 'AbortError')
 
   const worker = new Worker(new URL('./mp3.worker.ts', import.meta.url), { type: 'module' })

@@ -34,12 +34,39 @@ export const TitleBar = memo(function TitleBar({ onOpenSettings, onOpenAbout, dr
 
   const renderButton = (button: WindowButton) => {
     const config = {
-      minimize: { label: t('minimize'), icon: <Minus size={16} />, action: () => { void window.api.minimizeWindow() } },
-      maximize: { label: maximized ? t('restore') : t('maximize'), icon: maximized ? <Copy size={14} /> : <Square size={14} />, action: toggleMaximize },
-      close: { label: t('close'), icon: <X size={17} />, action: () => { void window.api.closeWindow() } },
+      minimize: {
+        label: t('minimize'),
+        icon: <Minus size={16} />,
+        action: () => {
+          void window.api.minimizeWindow()
+        },
+      },
+      maximize: {
+        label: maximized ? t('restore') : t('maximize'),
+        icon: maximized ? <Copy size={14} /> : <Square size={14} />,
+        action: toggleMaximize,
+      },
+      close: {
+        label: t('close'),
+        icon: <X size={17} />,
+        action: () => {
+          void window.api.closeWindow()
+        },
+      },
     }[button]
 
-    return <button key={button} className={`titlebar-button titlebar-${button}`} type="button" aria-label={config.label} title={config.label} onClick={config.action}>{config.icon}</button>
+    return (
+      <button
+        key={button}
+        className={`titlebar-button titlebar-${button}`}
+        type="button"
+        aria-label={config.label}
+        title={config.label}
+        onClick={config.action}
+      >
+        {config.icon}
+      </button>
+    )
   }
 
   const settingsButton = (
@@ -72,7 +99,15 @@ export const TitleBar = memo(function TitleBar({ onOpenSettings, onOpenAbout, dr
     <span
       key="drive"
       className={`titlebar-drive-indicator${drive.syncing ? ' syncing' : ''}${drive.error ? ' error' : ''}`}
-      title={drive.error ? drive.error : (drive.syncing ? t('syncing') : (drive.pendingChanges ? t('pendingChanges', { count: drive.pendingChanges }) : t('synced')))}
+      title={
+        drive.error
+          ? drive.error
+          : drive.syncing
+            ? t('syncing')
+            : drive.pendingChanges
+              ? t('pendingChanges', { count: drive.pendingChanges })
+              : t('synced')
+      }
     >
       {drive.error ? <CloudOff size={15} /> : <Cloud size={15} />}
       {drive.pendingChanges ? <span className="pending-badge">{drive.pendingChanges}</span> : null}

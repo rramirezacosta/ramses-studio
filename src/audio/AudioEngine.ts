@@ -32,7 +32,11 @@ export class AudioEngine {
     try {
       const decoded = await decodeAudioInWorker(data)
       const context = this.ensureContext()
-      const buffer = context.createBuffer(decoded.numberOfChannels, decoded.channels[0]?.length ?? 0, decoded.sampleRate)
+      const buffer = context.createBuffer(
+        decoded.numberOfChannels,
+        decoded.channels[0]?.length ?? 0,
+        decoded.sampleRate,
+      )
       decoded.channels.forEach((channel, index) => buffer.copyToChannel(channel as Float32Array<ArrayBuffer>, index))
       return buffer
     } catch (error) {
@@ -196,9 +200,14 @@ export class AudioEngine {
     }
   }
 
+  /** Idempotent teardown: a later mount (e.g. React StrictMode) recreates the context lazily. */
   destroy() {
     this.stop()
-    void this.context?.close()
+    const context = this.context
+    this.context = undefined
+    this.master = undefined
+    this.channels.clear()
+    if (context) void context.close().catch(() => undefined)
   }
 
   private ensureContext() {

@@ -54,7 +54,8 @@ const coverFileName = (slug: string) => `covers/${slug}.jpg`
 
 const snapshotKey = (fileId: string, size: number) => `${fileId}:${size}`
 
-const hashCache = async (): Promise<Record<string, string>> => (await getKv<Record<string, string>>(HASH_CACHE_KEY)) ?? {}
+const hashCache = async (): Promise<Record<string, string>> =>
+  (await getKv<Record<string, string>>(HASH_CACHE_KEY)) ?? {}
 
 async function sha256Hex(bytes: Uint8Array, cacheKey?: string): Promise<string> {
   const cache = cacheKey ? await hashCache() : undefined
@@ -79,9 +80,20 @@ function parseManifest(bytes: Uint8Array): Manifest {
 
 const encodeJson = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value))
 
-async function uploadFile(name: string, mimeType: string, bytes: Uint8Array, sha256: string, fileId?: string): Promise<ManifestFile> {
+async function uploadFile(
+  name: string,
+  mimeType: string,
+  bytes: Uint8Array,
+  sha256: string,
+  fileId?: string,
+): Promise<ManifestFile> {
   const uploaded = await window.api.driveUpload({ name, mimeType, bytes, ...(fileId ? { fileId } : {}) })
-  return { fileId: uploaded.id, sha256, size: bytes.length, ...(uploaded.modifiedTime ? { modifiedTime: uploaded.modifiedTime } : {}) }
+  return {
+    fileId: uploaded.id,
+    sha256,
+    size: bytes.length,
+    ...(uploaded.modifiedTime ? { modifiedTime: uploaded.modifiedTime } : {}),
+  }
 }
 
 interface LocalFile {
@@ -175,7 +187,13 @@ async function refreshRemoteSongMeta(record: SongRecord, entry: ManifestSong): P
     duration: payload.duration,
     stems: Object.fromEntries(payload.stems.map((stemName) => [stemName, null])),
   })
-  useLibraryStore.getState().replaceRecord({ ...record, createdAt: payload.createdAt, lastOpened: payload.lastOpened, duration: payload.duration, stems: Object.fromEntries(payload.stems.map((stemName) => [stemName, null])) })
+  useLibraryStore.getState().replaceRecord({
+    ...record,
+    createdAt: payload.createdAt,
+    lastOpened: payload.lastOpened,
+    duration: payload.duration,
+    stems: Object.fromEntries(payload.stems.map((stemName) => [stemName, null])),
+  })
 }
 
 /** Upload one local song completely (new song, or first sync). */
@@ -205,7 +223,12 @@ async function pushSong(record: SongRecord): Promise<ManifestSong> {
 }
 
 /** Reconcile a song that exists on both sides, returning its manifest entry. */
-async function reconcileSong(record: SongRecord, entry: ManifestSong, snapshotSong: ManifestSong | undefined, conflicts?: string[]): Promise<ManifestSong> {
+async function reconcileSong(
+  record: SongRecord,
+  entry: ManifestSong,
+  snapshotSong: ManifestSong | undefined,
+  conflicts?: string[],
+): Promise<ManifestSong> {
   const remoteStems = entry.stems ?? {}
   const snapshotStems = snapshotSong?.stems ?? {}
 
@@ -226,7 +249,12 @@ async function reconcileSong(record: SongRecord, entry: ManifestSong, snapshotSo
     let cover = entry.cover
     if (record.coverFileId && entry.cover) {
       const local = await getLocalFile(record.coverFileId)
-      const coverResult = await reconcileFile({ name: coverFileName(record.name), local, remote: entry.cover, snapshot: snapshotSong?.cover })
+      const coverResult = await reconcileFile({
+        name: coverFileName(record.name),
+        local,
+        remote: entry.cover,
+        snapshot: snapshotSong?.cover,
+      })
       if (coverResult.conflict) {
         conflicts?.push(record.name)
         return entry
@@ -341,7 +369,11 @@ async function setExcludedSlugs(slugs: Set<string>): Promise<void> {
 
 /** Delete a song's remote files and drop its manifest entry in one pass. */
 async function deleteSongRemotely(manifest: Manifest, entry: ManifestSong): Promise<Manifest> {
-  const fileIds = [entry.json.fileId, ...Object.values(entry.stems ?? {}).map((meta) => meta.fileId), ...(entry.cover ? [entry.cover.fileId] : [])]
+  const fileIds = [
+    entry.json.fileId,
+    ...Object.values(entry.stems ?? {}).map((meta) => meta.fileId),
+    ...(entry.cover ? [entry.cover.fileId] : []),
+  ]
   await Promise.allSettled(fileIds.map((fileId) => window.api.driveDelete(fileId)))
   const songs = { ...manifest.songs }
   delete songs[entry.name]
@@ -363,7 +395,6 @@ async function loadRemoteManifest(): Promise<{ manifest: Manifest; manifestFileI
   if (!status.connected) throw new Error('Google Drive is not connected.')
   // Prefer the persisted fileId; fall back to searching by name.
   const persistedFileId = await getKv<string>(MANIFEST_FILE_ID_KEY)
-  let manifestFile: { id: string } | undefined
   if (persistedFileId) {
     try {
       const bytes = await window.api.driveDownload(persistedFileId)
@@ -374,7 +405,7 @@ async function loadRemoteManifest(): Promise<{ manifest: Manifest; manifestFileI
     }
   }
   const files = await window.api.driveList()
-  manifestFile = files.find((file) => file.name === MANIFEST_NAME)
+  const manifestFile = files.find((file) => file.name === MANIFEST_NAME)
   const manifest = manifestFile ? parseManifest(await window.api.driveDownload(manifestFile.id)) : EMPTY_MANIFEST
   if (manifestFile) await setKv(MANIFEST_FILE_ID_KEY, manifestFile.id)
   return { manifest, ...(manifestFile ? { manifestFileId: manifestFile.id } : {}) }
@@ -456,9 +487,16 @@ export async function renameSongOnDrive(oldName: string, newName: string): Promi
   // The json content changes with the name; stems and cover only borrow it.
   const payload: SongPayload = { ...songPayload(record), name: newName }
   const jsonBytes = encodeJson(payload)
-  const json = existing && record.remoteOnly
-    ? existing.json
-    : await uploadFile(songJsonName(newName), 'application/json', jsonBytes, await sha256Hex(jsonBytes), oldEntry?.json.fileId ?? existing?.json.fileId)
+  const json =
+    existing && record.remoteOnly
+      ? existing.json
+      : await uploadFile(
+          songJsonName(newName),
+          'application/json',
+          jsonBytes,
+          await sha256Hex(jsonBytes),
+          oldEntry?.json.fileId ?? existing?.json.fileId,
+        )
   const songs = { ...manifest.songs }
   const base = oldEntry ?? existing!
   delete songs[oldName]
@@ -559,20 +597,28 @@ export async function syncLibrary(): Promise<{ syncedNames: Set<string>; conflic
     // A remote-only song with no manifest entry cannot be pushed (no local stems).
     if (record.remoteOnly && !entry) continue
     const snapshotSong = snapshot.songs?.[record.name]
-    songs[record.name] = entry
-      ? await reconcileSong(record, entry, snapshotSong, conflicts)
-      : await pushSong(record)
+    songs[record.name] = entry ? await reconcileSong(record, entry, snapshotSong, conflicts) : await pushSong(record)
   }
-  await Promise.allSettled(excludedRemovals.flatMap((entry) => [
-    entry.json.fileId,
-    ...Object.values(entry.stems ?? {}).map((meta) => meta.fileId),
-    ...(entry.cover ? [entry.cover.fileId] : []),
-  ]).map((fileId) => window.api.driveDelete(fileId)))
+  await Promise.allSettled(
+    excludedRemovals
+      .flatMap((entry) => [
+        entry.json.fileId,
+        ...Object.values(entry.stems ?? {}).map((meta) => meta.fileId),
+        ...(entry.cover ? [entry.cover.fileId] : []),
+      ])
+      .map((fileId) => window.api.driveDelete(fileId)),
+  )
 
   // --- Manifest + bookkeeping ---
   const finalManifest: Manifest = { version: MANIFEST_VERSION, songs, tombstones }
   const manifestBytes = encodeJson(finalManifest)
-  const uploaded = await uploadFile(MANIFEST_NAME, 'application/json', manifestBytes, await sha256Hex(manifestBytes), manifestFile?.id)
+  const uploaded = await uploadFile(
+    MANIFEST_NAME,
+    'application/json',
+    manifestBytes,
+    await sha256Hex(manifestBytes),
+    manifestFile?.id,
+  )
   await setKv(MANIFEST_SNAPSHOT_KEY, finalManifest)
   await setKv(MANIFEST_FILE_ID_KEY, uploaded.fileId)
   await clearAllTombstones()

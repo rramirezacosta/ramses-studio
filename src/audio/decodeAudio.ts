@@ -19,8 +19,8 @@ let fallbackContext: AudioContext | undefined
 
 /** Decode on the main thread when workers cannot provide OfflineAudioContext. */
 function decodeOnMainThread(buffer: ArrayBuffer): Promise<DecodedAudio> {
-  const ContextClass = window.AudioContext
-    ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  const ContextClass =
+    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!ContextClass) return Promise.reject(new Error('Audio decoding is not supported in this webview.'))
   fallbackContext ??= new ContextClass()
   return fallbackContext.decodeAudioData(buffer).then((audioBuffer) => {
@@ -65,7 +65,10 @@ export function decodeAudioInWorker(arrayBuffer: ArrayBuffer): Promise<DecodedAu
   })
 }
 
-export function computePeaksInWorker(channels: Float32Array[], columns: number): Promise<{ min: number; max: number }[]> {
+export function computePeaksInWorker(
+  channels: Float32Array[],
+  columns: number,
+): Promise<{ min: number; max: number }[]> {
   return new Promise((resolve, reject) => {
     const id = nextId++
     const instance = getWorker()
@@ -87,6 +90,9 @@ export function computePeaksInWorker(channels: Float32Array[], columns: number):
       copy.set(channel)
       return copy
     })
-    instance.postMessage({ type: 'peaks', id, channels: transferred, columns }, transferred.map((channel) => channel.buffer))
+    instance.postMessage(
+      { type: 'peaks', id, channels: transferred, columns },
+      transferred.map((channel) => channel.buffer),
+    )
   })
 }

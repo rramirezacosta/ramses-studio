@@ -5,9 +5,7 @@ interface EncodeRequest {
   kbps: number
 }
 
-type EncodeResponse =
-  | { ok: true; mp3: ArrayBuffer }
-  | { ok: false; error: string }
+type EncodeResponse = { ok: true; mp3: ArrayBuffer } | { ok: false; error: string }
 
 // The project's tsconfig includes DOM but not WebWorker lib types, so narrow `self` locally.
 const scope = self as unknown as {
@@ -59,7 +57,7 @@ function readWavPcm(bytes: Uint8Array): { left: Int16Array; right: Int16Array; s
   for (let frame = 0; frame < frames; frame += 1) {
     const position = dataOffset + frame * channels * 2
     left[frame] = view.getInt16(position, true)
-    right[frame] = channels === 2 ? view.getInt16(position + 2, true) : left[frame]
+    right[frame] = channels === 2 ? view.getInt16(position + 2, true) : (left[frame] ?? 0)
   }
   return { left, right, sampleRate }
 }

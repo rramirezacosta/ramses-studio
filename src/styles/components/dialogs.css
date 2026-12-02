@@ -12,6 +12,20 @@
   backdrop-filter: blur(14px) saturate(1.2);
   transition: backdrop-filter 0.3s ease;
 }
+/* Native <dialog> resets: keep the app's full-screen backdrop and centered panel. */
+.app-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-5);
+  border: 0;
+  overflow: auto;
+}
+.app-dialog::backdrop {
+  background: transparent;
+}
 .rename-dialog {
   display: grid;
   width: min(390px, 100%);

@@ -128,11 +128,9 @@ if (isTauri) {
         'x-mime-type': encodeURIComponent(request.mimeType),
         ...(request.fileId ? { 'x-file-id': encodeURIComponent(request.fileId) } : {}),
       }),
-    driveDownload: async (fileId: string) =>
-      new Uint8Array(await invoke<ArrayBuffer>('drive_download', { fileId })),
+    driveDownload: async (fileId: string) => new Uint8Array(await invoke<ArrayBuffer>('drive_download', { fileId })),
     driveDelete: (fileId: string) => invoke<void>('drive_delete', { fileId }),
-    getWindowButtonLayout: () =>
-      invoke<{ left: WindowButton[]; right: WindowButton[] }>('get_window_button_layout'),
+    getWindowButtonLayout: () => invoke<{ left: WindowButton[]; right: WindowButton[] }>('get_window_button_layout'),
     minimizeWindow: () => invoke<void>('minimize_window'),
     toggleWindowMaximize: () => invoke<boolean>('toggle_window_maximize'),
     closeWindow: () => invoke<void>('close_window'),

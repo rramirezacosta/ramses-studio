@@ -63,7 +63,10 @@ export function openLibrary(): Promise<RamsesDatabase> {
 
 /** True when a write failed because the browser storage quota was exhausted. */
 export function isQuotaError(reason: unknown): boolean {
-  return reason instanceof DOMException && (reason.name === 'QuotaExceededError' || reason.name === 'NS_ERROR_DOM_QUOTA_REACHED')
+  return (
+    reason instanceof DOMException &&
+    (reason.name === 'QuotaExceededError' || reason.name === 'NS_ERROR_DOM_QUOTA_REACHED')
+  )
 }
 
 // --- files ---

@@ -1,5 +1,17 @@
-import { memo, useRef } from 'react'
-import { AudioLines, ClefBass, Drum, GuitarElectric, GripVertical, KeyboardMusic, MicVocal, Music, Trash2, type LucideIcon } from 'lucide-react'
+import { memo, useEffect, useRef } from 'react'
+import {
+  AudioLines,
+  ClefBass,
+  Drum,
+  GuitarElectric,
+  GripVertical,
+  KeyboardMusic,
+  MicVocal,
+  Music,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
+import { useRevealOnScroll } from '../../hooks/useRevealOnScroll'
 import { useTranslation } from '../../i18n'
 import { useTransportStore } from '../../store/useTransportStore'
 import type { TrackState } from '../../types/audio'
@@ -58,15 +70,41 @@ interface Props {
   onClearRange: () => void
 }
 
-export const TrackLane = memo(function TrackLane({ track, index, onUpdate, onRemove, dragging, trackDragActive, dropPosition, onDragStart, onDragEnd, onDragPosition, onDragLeave, onDrop, onMoveTrack, onSeek, loopRange, onRangeChange, onRangeCommit, onClearRange }: Props) {
+export const TrackLane = memo(function TrackLane({
+  track,
+  index,
+  onUpdate,
+  onRemove,
+  dragging,
+  trackDragActive,
+  dropPosition,
+  onDragStart,
+  onDragEnd,
+  onDragPosition,
+  onDragLeave,
+  onDrop,
+  onMoveTrack,
+  onSeek,
+  loopRange,
+  onRangeChange,
+  onRangeCommit,
+  onClearRange,
+}: Props) {
   const t = useTranslation()
   const duration = useTransportStore((store) => store.duration)
   const dragPreviewRef = useRef<HTMLElement | null>(null)
-  const stemName = track.name.replace(/\.[^.]+$/, '').trim().toLowerCase()
+  const laneRef = useRef<HTMLElement>(null)
+  useRevealOnScroll(laneRef)
+  useEffect(() => () => dragPreviewRef.current?.remove(), [])
+  const stemName = track.name
+    .replace(/\.[^.]+$/, '')
+    .trim()
+    .toLowerCase()
   const StemIcon = stemIcons[stemName] ?? AudioLines
   const isOther = stemName === 'other'
   return (
     <section
+      ref={laneRef}
       className={`track-lane${dragging ? ' dragging' : ''}${dropPosition ? ` drop-${dropPosition}` : ''}`}
       onDragOver={(event) => {
         const types = Array.from(event.dataTransfer.types)
@@ -102,31 +140,15 @@ export const TrackLane = memo(function TrackLane({ track, index, onUpdate, onRem
               event.dataTransfer.effectAllowed = 'move'
               event.dataTransfer.setData(trackDragType, track.id)
               event.dataTransfer.setData('text/plain', track.id)
-              const lane = event.currentTarget.closest('.track-lane')
-              if (lane) {
-                const bounds = lane.getBoundingClientRect()
-                const preview = lane.cloneNode(true) as HTMLElement
-                preview.style.position = 'fixed'
-                preview.style.top = '0'
-                preview.style.left = '-10000px'
-                preview.style.width = `${Math.min(bounds.width, 480)}px`
-                preview.style.height = `${bounds.height}px`
-                preview.style.minHeight = '0'
-                preview.style.gridTemplateColumns = '180px minmax(0, 1fr)'
-                preview.style.overflow = 'hidden'
-                preview.style.pointerEvents = 'none'
-                document.body.appendChild(preview)
-                dragPreviewRef.current?.remove()
-                dragPreviewRef.current = preview
-                const previewBounds = preview.getBoundingClientRect()
-                const offsetX = Math.max(0, Math.min(event.clientX - bounds.left, bounds.width))
-                const offsetY = Math.max(0, Math.min(event.clientY - bounds.top, bounds.height))
-                event.dataTransfer.setDragImage(
-                  preview,
-                  offsetX * previewBounds.width / bounds.width,
-                  offsetY * previewBounds.height / bounds.height,
-                )
-              }
+              // A lightweight label instead of a cloned lane: cloning would
+              // copy canvases without their pixels and leave detached DOM behind.
+              const preview = document.createElement('div')
+              preview.className = 'track-drag-preview'
+              preview.textContent = stemTitle(track.name)
+              document.body.appendChild(preview)
+              dragPreviewRef.current?.remove()
+              dragPreviewRef.current = preview
+              event.dataTransfer.setDragImage(preview, 16, 16)
               onDragStart(track.id)
             }}
             onDragEnd={() => {
@@ -142,22 +164,85 @@ export const TrackLane = memo(function TrackLane({ track, index, onUpdate, onRem
             title={t('dragToReorder')}
             aria-label={t('dragToReorder')}
             aria-keyshortcuts="ArrowUp ArrowDown"
-          ><GripVertical size={16} /></button>
+          >
+            <GripVertical size={16} />
+          </button>
           {isOther ? (
-            <strong className="track-stem-label" title={stemTitle(track.name)}>{t('otherStem')}</strong>
+            <strong className="track-stem-label" title={stemTitle(track.name)}>
+              {t('otherStem')}
+            </strong>
           ) : (
-            <strong className="track-stem-icon" title={stemTitle(track.name)} aria-label={stemTitle(track.name)}><StemIcon size={18} /></strong>
+            <strong className="track-stem-icon" title={stemTitle(track.name)} aria-label={stemTitle(track.name)}>
+              <StemIcon size={18} />
+            </strong>
           )}
         </div>
         <div className="toggle-row">
-          <button className={track.muted ? 'active mute' : ''} onClick={() => onUpdate(track.id, { muted: !track.muted })}>M</button>
-          <button className={track.soloed ? 'active solo' : ''} onClick={() => onUpdate(track.id, { soloed: !track.soloed })}>S</button>
-          <button className="remove-stem-button" onClick={() => onRemove(track)} title={t('deleteAction', { name: track.name })} aria-label={t('deleteAction', { name: track.name })}><Trash2 size={12} /></button>
+          <button
+            className={track.muted ? 'active mute' : ''}
+            onClick={() => onUpdate(track.id, { muted: !track.muted })}
+          >
+            M
+          </button>
+          <button
+            className={track.soloed ? 'active solo' : ''}
+            onClick={() => onUpdate(track.id, { soloed: !track.soloed })}
+          >
+            S
+          </button>
+          <button
+            className="remove-stem-button"
+            onClick={() => onRemove(track)}
+            title={t('deleteAction', { name: track.name })}
+            aria-label={t('deleteAction', { name: track.name })}
+          >
+            <Trash2 size={12} />
+          </button>
         </div>
-        <label className="volume-control">VOL <input type="range" min="0" max="1" step="0.01" value={track.volume} onChange={(event) => onUpdate(track.id, { volume: Number(event.target.value) })} /> <span className="volume-tooltip">{Math.round(track.volume * 100)}%</span></label>
-        <label className="pan-control">PAN <input type="range" min="-1" max="1" step="0.01" value={track.pan} onChange={(event) => { const next = Number(event.target.value); onUpdate(track.id, { pan: Math.abs(next) < 0.03 ? 0 : next }) }} style={{ '--pan-left': track.pan < 0 ? Math.abs(track.pan) * 0.55 + 0.1 : 0, '--pan-right': track.pan > 0 ? track.pan * 0.55 + 0.1 : 0 } as React.CSSProperties} /> {track.pan !== 0 && <span className="pan-tooltip">{Math.round(track.pan * 100)}%</span>}</label>
+        <label className="volume-control">
+          VOL{' '}
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={track.volume}
+            onChange={(event) => onUpdate(track.id, { volume: Number(event.target.value) })}
+          />{' '}
+          <span className="volume-tooltip">{Math.round(track.volume * 100)}%</span>
+        </label>
+        <label className="pan-control">
+          PAN{' '}
+          <input
+            type="range"
+            min="-1"
+            max="1"
+            step="0.01"
+            value={track.pan}
+            onChange={(event) => {
+              const next = Number(event.target.value)
+              onUpdate(track.id, { pan: Math.abs(next) < 0.03 ? 0 : next })
+            }}
+            style={
+              {
+                '--pan-left': track.pan < 0 ? Math.abs(track.pan) * 0.55 + 0.1 : 0,
+                '--pan-right': track.pan > 0 ? track.pan * 0.55 + 0.1 : 0,
+              } as React.CSSProperties
+            }
+          />{' '}
+          {track.pan !== 0 && <span className="pan-tooltip">{Math.round(track.pan * 100)}%</span>}
+        </label>
       </div>
-      <WaveformDisplay buffer={track.buffer} color={colors[index % colors.length]} duration={duration} onSeek={onSeek} loopRange={loopRange} onRangeChange={onRangeChange} onRangeCommit={onRangeCommit} onClearRange={onClearRange} />
+      <WaveformDisplay
+        buffer={track.buffer}
+        color={colors[index % colors.length] ?? colors[0] ?? '#7dd3fc'}
+        duration={duration}
+        onSeek={onSeek}
+        loopRange={loopRange}
+        onRangeChange={onRangeChange}
+        onRangeCommit={onRangeCommit}
+        onClearRange={onClearRange}
+      />
     </section>
   )
 })

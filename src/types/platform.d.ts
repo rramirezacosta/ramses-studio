@@ -65,7 +65,9 @@ declare global {
       driveUpload: (request: DriveUploadRequest) => Promise<{ id: string; modifiedTime?: string }>
       driveDownload: (fileId: string) => Promise<Uint8Array>
       driveDelete: (fileId: string) => Promise<void>
-      onImportProgress: (listener: (progress: { progress: number; currentSegment: number; totalSegments: number }) => void) => () => void
+      onImportProgress: (
+        listener: (progress: { progress: number; currentSegment: number; totalSegments: number }) => void,
+      ) => () => void
       onImportStage: (listener: (stage: string) => void) => () => void
       onModelDownloadProgress: (listener: (percent: number) => void) => () => void
       getWindowButtonLayout: () => Promise<{ left: WindowButton[]; right: WindowButton[] }>

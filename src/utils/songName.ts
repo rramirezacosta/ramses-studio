@@ -15,14 +15,20 @@ export function parseSongName(name: string): SongNameParts {
   if (boundary > 0 && boundary < name.length - 1) {
     return {
       artist: name.slice(0, boundary).replaceAll('-', ' ').trim(),
-      title: name.slice(boundary + 2).replaceAll('-', ' ').trim(),
+      title: name
+        .slice(boundary + 2)
+        .replaceAll('-', ' ')
+        .trim(),
     }
   }
   const dash = name.indexOf('-')
   if (dash > 0 && dash < name.length - 1) {
     return {
       artist: name.slice(0, dash).replaceAll('-', ' ').trim(),
-      title: name.slice(dash + 1).replaceAll('-', ' ').trim(),
+      title: name
+        .slice(dash + 1)
+        .replaceAll('-', ' ')
+        .trim(),
     }
   }
   return { title: name.replaceAll('-', ' ').trim() }
@@ -30,7 +36,12 @@ export function parseSongName(name: string): SongNameParts {
 
 /** Derive the folder slug from artist and title (double-dash boundary), matching the import pipeline (the import pipeline). */
 export function songFolderName(artist: string, title: string): string {
-  const slug = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  const slug = (value: string) =>
+    value
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
   const artistSlug = slug(artist)
   const titleSlug = slug(title)
   if (!artistSlug) return titleSlug
@@ -41,11 +52,13 @@ export function songFolderName(artist: string, title: string): string {
 
 /** Human-friendly folder slug for titles and messages: the boundary becomes " – ", word dashes collapse to spaces. */
 export function songDisplayName(name: string): string {
-  return name
-    .split('--')
-    .map((part) => part.replaceAll('-', ' ').trim())
-    .filter(Boolean)
-    .join(' – ') || name.replaceAll('-', ' ').trim()
+  return (
+    name
+      .split('--')
+      .map((part) => part.replaceAll('-', ' ').trim())
+      .filter(Boolean)
+      .join(' – ') || name.replaceAll('-', ' ').trim()
+  )
 }
 
 /**
@@ -54,7 +67,12 @@ export function songDisplayName(name: string): string {
  * boundary), anything else becomes a plain slug of the file name.
  */
 export function songNameFromSource(filePath: string): string {
-  const base = filePath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '').toLowerCase() ?? ''
+  const base =
+    filePath
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.[^.]+$/, '')
+      .toLowerCase() ?? ''
   const boundary = base.indexOf(' - ')
   if (boundary > 0) {
     const parts = [slugOf(base.slice(0, boundary)), slugOf(base.slice(boundary + 3))].filter(Boolean)
@@ -63,4 +81,9 @@ export function songNameFromSource(filePath: string): string {
   return slugOf(base) || 'imported-song'
 }
 
-const slugOf = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+const slugOf = (value: string) =>
+  value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')

@@ -1,11 +1,20 @@
 import { Download, ExternalLink, Loader, RefreshCw } from 'lucide-react'
 import { memo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useTranslation } from '../../i18n'
 import { useUpdaterStore } from '../../store/useUpdaterStore'
 
 export const UpdateIndicator = memo(function UpdateIndicator() {
   const t = useTranslation()
-  const { status, checkForUpdates, downloadUpdate, openReleasesPage } = useUpdaterStore()
+  const { status, message, checkForUpdates, downloadUpdate, openReleasesPage } = useUpdaterStore(
+    useShallow((store) => ({
+      status: store.status,
+      message: store.message,
+      checkForUpdates: store.checkForUpdates,
+      downloadUpdate: store.downloadUpdate,
+      openReleasesPage: store.openReleasesPage,
+    })),
+  )
 
   if (status === 'idle' || status === 'not-available') return null
 
@@ -16,7 +25,7 @@ export const UpdateIndicator = memo(function UpdateIndicator() {
   const isPortable = status === 'portable'
 
   const label = isError
-    ? t('updateError', { message: useUpdaterStore.getState().message ?? '' })
+    ? t('updateError', { message: message ?? '' })
     : isChecking
       ? t('updateChecking')
       : isDownloading
@@ -32,12 +41,7 @@ export const UpdateIndicator = memo(function UpdateIndicator() {
       {isChecking || isDownloading ? (
         <Loader size={14} className="update-indicator-spinner" />
       ) : isAvailable ? (
-        <button
-          className="update-indicator-button"
-          type="button"
-          title={t('updateDownload')}
-          onClick={downloadUpdate}
-        >
+        <button className="update-indicator-button" type="button" title={t('updateDownload')} onClick={downloadUpdate}>
           <Download size={14} />
         </button>
       ) : isPortable ? (
