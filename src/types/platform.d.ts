@@ -19,6 +19,12 @@ export interface ModelStatus {
   sha256: string
 }
 
+/** Error shape rejected by `prepareYouTubeImport`; `code` is a stable machine-readable identifier. */
+export interface BridgeError {
+  code: string
+  message: string
+}
+
 /** One file listed from the Drive app-data folder. */
 export interface DriveFileMeta {
   id: string
@@ -41,6 +47,7 @@ declare global {
     api: {
       prepareImport: () => Promise<{ sourceName: string } | null>
       cancelImport: () => Promise<boolean>
+      /** Rejects with `BridgeError` for validation failures; other failures reject with a string. */
       prepareYouTubeImport: (url: string) => Promise<{ sourceName: string; thumbnailPath?: string }>
       modelStatus: () => Promise<ModelStatus>
       downloadModel: () => Promise<void>

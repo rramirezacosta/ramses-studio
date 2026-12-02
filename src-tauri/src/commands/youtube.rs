@@ -17,15 +17,37 @@ pub struct PreparedYouTubeImport {
     pub thumbnail_path: Option<String>,
 }
 
+/// Errors sent to the renderer as `{ code, message }`. Validation codes are
+/// stable identifiers, so the UI no longer has to match translated prose.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YouTubeImportError {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl YouTubeImportError {
+    fn validation(code: &'static str, message: &str) -> Self {
+        Self { code, message: message.to_owned() }
+    }
+}
+
+impl From<String> for YouTubeImportError {
+    fn from(message: String) -> Self {
+        Self { code: "importFailed", message }
+    }
+}
+
 #[tauri::command]
-pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Result<PreparedYouTubeImport, String> {
-    let parsed = reqwest::Url::parse(&url).map_err(|_| "Enter a valid YouTube URL.".to_string())?;
+pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Result<PreparedYouTubeImport, YouTubeImportError> {
+    let parsed = reqwest::Url::parse(&url)
+        .map_err(|_| YouTubeImportError::validation("invalidYouTubeUrl", "Enter a valid YouTube URL."))?;
     let host = parsed.host_str().unwrap_or("").to_lowercase();
     if !(host == "youtube.com" || host.ends_with(".youtube.com") || host == "youtu.be" || host.ends_with(".youtu.be")) {
-        return Err("Enter a YouTube URL.".into());
+        return Err(YouTubeImportError::validation("notYouTubeUrl", "Enter a YouTube URL."));
     }
     if parsed.path() == "/playlist" || parsed.query_pairs().any(|(key, _)| key == "list") {
-        return Err("Only single YouTube videos are supported.".into());
+        return Err(YouTubeImportError::validation("unsupportedYouTubePlaylist", "Only single YouTube videos are supported."));
     }
 
     eprintln!("[youtube] resolving {url}");
@@ -36,7 +58,7 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         .await
         .map_err(|error| format!("Could not fetch video info: {error}"))?;
     let MediaInfo::Single(video) = info else {
-        return Err("Only single YouTube videos are supported.".into());
+        return Err(YouTubeImportError::validation("unsupportedYouTubePlaylist", "Only single YouTube videos are supported."));
     };
     eprintln!(
         "[youtube] title={:?} uploader={:?} formats={}",
@@ -58,7 +80,7 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         }
     }
     if candidates.is_empty() {
-        return Err("No suitable audio format found for this video.".into());
+        return Err("No suitable audio format found for this video.".to_string().into());
     }
     eprintln!(
         "[youtube] candidate itags: {:?}",
@@ -125,7 +147,7 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         }
     }
     if !source_path.is_file() {
-        return Err(format!("Could not download YouTube audio: {last_error}"));
+        return Err(format!("Could not download YouTube audio: {last_error}").into());
     }
 
     let thumbnail_path = match video.thumbnails.first() {

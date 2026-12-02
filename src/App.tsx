@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
 import { Download, Headphones, Music, Repeat2, SlidersVertical, VolumeX } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { AudioEngine } from './audio/AudioEngine'
 import { SkeletonLoader } from './components/daw/SkeletonLoader'
 import { TrackLane } from './components/daw/TrackLane'
@@ -55,7 +56,7 @@ async function estimateStorage(): Promise<StorageEstimate | undefined> {
   return undefined
 }
 
-/** Tauri commands reject with plain strings; other bridges reject with Error objects. */
+/** Validation failures reject with `{ code, message }`; other failures use strings or Error objects. */
 function errorMessage(reason: unknown, fallback: string): string {
   if (reason instanceof Error && reason.message) return reason.message
   if (typeof reason === 'string' && reason) return reason
@@ -67,11 +68,9 @@ function errorMessage(reason: unknown, fallback: string): string {
 }
 
 function youtubeUrlValidationError(reason: unknown): YouTubeUrlError | undefined {
-  switch (errorMessage(reason, '')) {
-    case 'Enter a valid YouTube URL.': return 'invalidYouTubeUrl'
-    case 'Enter a YouTube URL.': return 'notYouTubeUrl'
-    case 'Only single YouTube videos are supported.': return 'unsupportedYouTubePlaylist'
-  }
+  if (!reason || typeof reason !== 'object' || !('code' in reason)) return
+  const code = (reason as { code?: unknown }).code
+  if (code === 'invalidYouTubeUrl' || code === 'notYouTubeUrl' || code === 'unsupportedYouTubePlaylist') return code
 }
 
 interface DialogsOverlayProps {
@@ -230,7 +229,8 @@ const loadStoredTheme = (): ThemeId => {
 }
 
 export default function App() {
-  const engine = useRef(new AudioEngine()).current
+  // Lazy initializer: `new AudioEngine()` in a ref would construct on every render.
+  const [engine] = useState(() => new AudioEngine())
   const t = useTranslation()
   const appShellRef = useRef<HTMLDivElement>(null)
   const importDroppedFileRef = useRef<(file: File) => void>(() => {})
@@ -244,7 +244,22 @@ export default function App() {
     })
   }, [])
 
-  const library = useLibraryStore()
+  // Select only what App uses so unrelated store updates don't re-render the shell.
+  // `useShallow` keeps the returned object (and the callbacks depending on it) stable.
+  const library = useLibraryStore(useShallow((store) => ({
+    songs: store.songs,
+    loading: store.loading,
+    unavailable: store.unavailable,
+    hydrate: store.hydrate,
+    getStemBuffer: store.getStemBuffer,
+    touchSong: store.touchSong,
+    hasName: store.hasName,
+    uniqueName: store.uniqueName,
+    deleteSong: store.deleteSong,
+    persistSeparation: store.persistSeparation,
+    renameSongName: store.renameSongName,
+    deleteStem: store.deleteStem,
+  })))
   const [activeSong, setActiveSong] = useState<string>()
   const [tracks, setTracks] = useState<TrackState[]>([])
   const [loadingSong, setLoadingSong] = useState<string>()
@@ -341,7 +356,21 @@ export default function App() {
 
   const remoteCount = useMemo(() => library.songs.filter((song) => song.remoteOnly).length, [library.songs])
   const setTransport = useTransportStore((store) => store.setTransport)
-  const sync = useSyncStore()
+  const sync = useSyncStore(useShallow((store) => ({
+    connected: store.connected,
+    syncing: store.syncing,
+    error: store.error,
+    pendingChanges: store.pendingChanges,
+    syncedNames: store.syncedNames,
+    conflicts: store.conflicts,
+    connect: store.connect,
+    backupSong: store.backupSong,
+    removeBackup: store.removeBackup,
+    downloadSong: store.downloadSong,
+    downloadAllSongs: store.downloadAllSongs,
+    freeUpSpace: store.freeUpSpace,
+    renameRemoteSong: store.renameRemoteSong,
+  })))
   const connectDrive = useCallback(() => {
     setSettingsOpen(true)
     void sync.connect()
@@ -1123,7 +1152,7 @@ export default function App() {
     <main ref={appShellRef} className="app-shell">
       <TitleBar onOpenSettings={openSettings} onOpenAbout={openAbout} drive={library.songs.length === 0 ? undefined : { connected: sync.connected, syncing: sync.syncing, error: sync.error, pendingChanges: sync.pendingChanges }} />
       <div className="app-content">
-        <Sidebar songs={library.songs} activeSong={activeSong} loading={library.loading} importing={importing} cancelling={cancelling} importProgress={importProgress} importStage={importStage} syncedNames={sync.syncedNames} driveConnected={sync.connected} downloading={downloading} remoteCount={library.songs.filter((song) => song.remoteOnly).length} onDriveRemove={(song) => { void sync.removeBackup(song.name) }} onDriveSync={(song) => { void sync.backupSong(song.name) }} onEvict={(song) => { void sync.freeUpSpace(song.name) }} onDriveDownload={(song) => { void selectSong(song) }} onDownloadAll={downloadAllRemote} onSelect={selectSong} onImport={openImportSource} onCancelImport={cancelImport} onRename={openRenameDialog} onDelete={deleteSong} onBulkDelete={bulkDeleteSongs} onBulkSync={bulkSyncSongs} onBulkDownload={bulkDownloadSongs} onBulkEvict={bulkEvictSongs} libraryManagerOpen={libraryManageView} onToggleLibraryManager={() => { if (!libraryManageView) engine.pause(); setLibraryManageView(v => !v) }} />
+        <Sidebar songs={library.songs} activeSong={activeSong} loading={library.loading} importing={importing} cancelling={cancelling} importProgress={importProgress} importStage={importStage} syncedNames={sync.syncedNames} driveConnected={sync.connected} downloading={downloading} remoteCount={remoteCount} onDriveRemove={(song) => { void sync.removeBackup(song.name) }} onDriveSync={(song) => { void sync.backupSong(song.name) }} onEvict={(song) => { void sync.freeUpSpace(song.name) }} onDriveDownload={(song) => { void selectSong(song) }} onDownloadAll={downloadAllRemote} onSelect={selectSong} onImport={openImportSource} onCancelImport={cancelImport} onRename={openRenameDialog} onDelete={deleteSong} onBulkDelete={bulkDeleteSongs} onBulkSync={bulkSyncSongs} onBulkDownload={bulkDownloadSongs} onBulkEvict={bulkEvictSongs} libraryManagerOpen={libraryManageView} onToggleLibraryManager={() => { if (!libraryManageView) engine.pause(); setLibraryManageView(v => !v) }} />
         <ErrorBoundary>
         <div className="workspace">
         {library.songs.length === 0 && !library.loading ? (
