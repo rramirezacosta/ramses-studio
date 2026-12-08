@@ -592,22 +592,15 @@ export const LibraryManager = memo(function LibraryManager(props: LibraryManager
         createPortal(
           <div className="dialog-backdrop" role="presentation" onClick={() => setDetails(undefined)}>
             <div
-              className="rename-dialog confirm-dialog details-dialog"
+              className="rename-dialog confirm-dialog details-dialog no-close-dialog"
               ref={detailsRef}
               onClick={(event) => event.stopPropagation()}
               role="dialog"
               aria-modal="true"
+              aria-labelledby="library-song-details-title"
             >
               <div className="dialog-header">
-                <h2>{songDisplayName(details.name)}</h2>
-                <button
-                  type="button"
-                  className="dialog-close"
-                  onClick={() => setDetails(undefined)}
-                  aria-label={t('close')}
-                >
-                  ×
-                </button>
+                <h2 id="library-song-details-title">{songDisplayName(details.name)}</h2>
               </div>
               <div className="details-body">
                 <div className="details-cover-wrap">

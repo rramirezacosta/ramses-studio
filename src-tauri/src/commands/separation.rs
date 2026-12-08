@@ -83,16 +83,7 @@ pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<Sepa
     if sample_rate != SAMPLE_RATE {
         return Err(format!("Input audio must be sampled at {SAMPLE_RATE} Hz."));
     }
-    if bytes.len() % 8 != 0 {
-        return Err("Invalid stereo audio payload.".into());
-    }
-
-    let mut left = Vec::with_capacity(bytes.len() / 8);
-    let mut right = Vec::with_capacity(bytes.len() / 8);
-    for frame in bytes.chunks_exact(8) {
-        left.push(f32::from_le_bytes(frame[0..4].try_into().unwrap()));
-        right.push(f32::from_le_bytes(frame[4..8].try_into().unwrap()));
-    }
+    let (left, right) = decode_stereo_audio(&bytes)?;
 
     let cancelled = Arc::new(AtomicBool::new(false));
     active_imports()
@@ -191,4 +182,45 @@ pub fn discard_stems(job_id: String) -> Result<bool, String> {
         .map_err(|error| error.to_string())?
         .remove(&job_id);
     Ok(true)
+}
+
+fn decode_stereo_audio(bytes: &[u8]) -> Result<(Vec<f32>, Vec<f32>), String> {
+    if bytes.is_empty() || bytes.len() % 8 != 0 {
+        return Err("Invalid stereo audio payload.".into());
+    }
+    let channel_bytes = bytes.len() / 2;
+    let left = bytes[..channel_bytes]
+        .chunks_exact(4)
+        .map(|sample| f32::from_le_bytes(sample.try_into().unwrap()))
+        .collect();
+    let right = bytes[channel_bytes..]
+        .chunks_exact(4)
+        .map(|sample| f32::from_le_bytes(sample.try_into().unwrap()))
+        .collect();
+    Ok((left, right))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_planar_left_and_right_channels() {
+        let left_samples = [0.25f32, -0.5];
+        let right_samples = [-0.75f32, 1.0];
+        let mut body = Vec::new();
+        for sample in left_samples.into_iter().chain(right_samples) {
+            body.extend_from_slice(&sample.to_le_bytes());
+        }
+
+        let (left, right) = decode_stereo_audio(&body).unwrap();
+        assert_eq!(left, left_samples);
+        assert_eq!(right, right_samples);
+    }
+
+    #[test]
+    fn rejects_empty_or_misaligned_stereo_payloads() {
+        assert!(decode_stereo_audio(&[]).is_err());
+        assert!(decode_stereo_audio(&[0; 7]).is_err());
+    }
 }

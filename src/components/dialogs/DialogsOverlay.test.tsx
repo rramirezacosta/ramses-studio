@@ -39,6 +39,19 @@ describe('DialogsOverlay', () => {
     expect(useDialogStore.getState().dialog).toBeUndefined()
   })
 
+  it('keeps Tab navigation enabled in other dialogs', () => {
+    useDialogStore.getState().open({
+      kind: 'confirm',
+      data: { title: 'Delete song?', body: 'This cannot be undone.', action: vi.fn(async () => {}) },
+    })
+    render(<DialogsOverlay {...props} />)
+
+    const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    screen.getByRole('dialog').dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+  })
+
   it('closes on the native cancel (Escape) event', () => {
     useDialogStore.getState().open({ kind: 'about' })
     render(<DialogsOverlay {...props} />)
@@ -46,5 +59,43 @@ describe('DialogsOverlay', () => {
     const dialog = screen.getByRole('dialog')
     fireEvent(dialog, new Event('cancel'))
     expect(useDialogStore.getState().dialog).toBeUndefined()
+  })
+
+  it('prevents Tab navigation in the Settings dialog', () => {
+    useDialogStore.getState().open({ kind: 'settings' })
+    render(<DialogsOverlay {...props} />)
+
+    const dialog = screen.getByRole('dialog')
+    const forwardTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    const backwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    dialog.dispatchEvent(forwardTab)
+    dialog.dispatchEvent(backwardTab)
+
+    expect(forwardTab.defaultPrevented).toBe(true)
+    expect(backwardTab.defaultPrevented).toBe(true)
+  })
+
+  it('prevents Tab and Shift+Tab navigation in the About dialog', () => {
+    useDialogStore.getState().open({ kind: 'about' })
+    render(<DialogsOverlay {...props} />)
+
+    const dialog = screen.getByRole('dialog')
+    const forwardTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    const backwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    dialog.dispatchEvent(forwardTab)
+    dialog.dispatchEvent(backwardTab)
+
+    expect(forwardTab.defaultPrevented).toBe(true)
+    expect(backwardTab.defaultPrevented).toBe(true)
   })
 })

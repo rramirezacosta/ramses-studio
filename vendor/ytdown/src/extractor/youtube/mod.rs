@@ -265,24 +265,48 @@ impl YoutubeExtractor {
         let visitor = it.visitor_data().await;
 
         // ANDROID_VR first: its `videoplayback` URLs are not Proof-of-Origin
-        // gated, so full-length downloads succeed without a PO token (the plain
-        // ANDROID/IOS clients now 403 on ranges past ~256 KiB). The rest are
-        // fallbacks for videos VR can't play (age-restricted, embeds, etc.).
+        // gated, so full-length downloads succeed without a PO token. Try IOS
+        // and TV before plain ANDROID, whose URLs can be PO-token gated.
         let mut last_err = None;
+        let mut last_response = None;
         for client in [
-            ClientKind::Android,
             ClientKind::AndroidVr,
             ClientKind::Ios,
             ClientKind::Tv,
+            ClientKind::Android,
         ] {
             match it.player(id, client, sts, visitor.as_deref()).await {
-                Ok(resp) => return Ok(resp),
+                Ok(resp) => {
+                    let has_downloadable_streams = resp.streaming_data.as_ref().is_some_and(|data| {
+                        data.formats
+                            .iter()
+                            .chain(&data.adaptive_formats)
+                            .any(|format| {
+                                format.url.as_deref().is_some_and(|url| !url.is_empty())
+                                    || format
+                                        .signature_cipher
+                                        .as_deref()
+                                        .is_some_and(|cipher| !cipher.is_empty())
+                            })
+                    });
+                    if has_downloadable_streams {
+                        return Ok(resp);
+                    }
+                    tracing::debug!(
+                        ?client,
+                        "player client returned no downloadable formats; trying next"
+                    );
+                    last_response = Some(resp);
+                }
                 Err(e) => {
                     tracing::debug!(?client, error = %e, "player client failed; trying next");
                     last_err = Some(e);
                     continue;
                 }
             }
+        }
+        if let Some(response) = last_response {
+            return Ok(response);
         }
         Err(last_err.unwrap_or_else(|| Error::Extraction {
             stage: "player",
@@ -605,6 +629,74 @@ impl Extractor for YoutubeExtractor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, Request, ResponseTemplate};
+
+    #[tokio::test]
+    async fn skips_clients_without_downloadable_streams() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/visitor_id"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "responseContext": { "visitorData": "visitor" }
+            })))
+            .mount(&server)
+            .await;
+
+        let requested_clients = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured_clients = requested_clients.clone();
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/player"))
+            .respond_with(move |request: &Request| {
+                let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+                let client = body["context"]["client"]["clientName"]
+                    .as_str()
+                    .unwrap()
+                    .to_string();
+                captured_clients.lock().unwrap().push(client.clone());
+                let mut response = serde_json::json!({
+                    "playabilityStatus": { "status": "OK" },
+                    "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" }
+                });
+                if client == "IOS" {
+                    response["streamingData"] = serde_json::json!({
+                        "adaptiveFormats": [{
+                            "itag": 251,
+                            "url": "https://media.test/audio.webm",
+                            "mimeType": "audio/webm; codecs=\"opus\""
+                        }]
+                    });
+                } else {
+                    response["streamingData"] = serde_json::json!({
+                        "formats": [],
+                        "adaptiveFormats": []
+                    });
+                }
+                ResponseTemplate::new(200).set_body_json(response)
+            })
+            .mount(&server)
+            .await;
+
+        let extractor = YoutubeExtractor::with_base_url(server.uri());
+        let innertube = InnerTube::with_base_url(
+            Arc::new(crate::transport::ReqwestClient::new(reqwest::Client::new())),
+            server.uri(),
+        );
+        let response = extractor
+            .fetch_player_with_fallback(&innertube, "dQw4w9WgXcQ", None)
+            .await
+            .unwrap();
+
+        assert_eq!(*requested_clients.lock().unwrap(), vec!["ANDROID_VR", "IOS"]);
+        assert_eq!(
+            response
+                .streaming_data
+                .unwrap()
+                .adaptive_formats
+                .len(),
+            1
+        );
+    }
 
     #[test]
     fn recognizes_url_kinds() {

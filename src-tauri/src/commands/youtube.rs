@@ -10,6 +10,19 @@ use ytdown::{Container, MediaInfo, Ytdown};
 
 use super::{safe_file_name, unique_id};
 
+struct TemporaryImportDirectory {
+    path: PathBuf,
+    keep: bool,
+}
+
+impl Drop for TemporaryImportDirectory {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreparedYouTubeImport {
@@ -88,7 +101,11 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
     );
 
     let directory = PathBuf::from(std::env::temp_dir()).join(format!("ramses-youtube-{}", unique_id()));
-    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    fs::create_dir(&directory).map_err(|error| error.to_string())?;
+    let mut cleanup = TemporaryImportDirectory {
+        path: directory.clone(),
+        keep: false,
+    };
 
     let uploader = video.uploader.clone().unwrap_or_default();
     let title = if uploader.ends_with(" - Topic") && !uploader.is_empty() {
@@ -157,7 +174,7 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
             match download_thumbnail(&thumbnail.url, &thumbnail_path).await {
                 Ok(()) => {
                     eprintln!("[youtube] thumbnail staged at {}", thumbnail_path.display());
-                    Some(thumbnail_path.to_string_lossy().into_owned())
+                    Some(thumbnail_path)
                 }
                 Err(error) => {
                     eprintln!("[youtube] thumbnail skipped: {error}");
@@ -169,9 +186,16 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
     };
 
     let _ = app.emit("songs:import-stage", "Preparing audio...");
+    let (source_path, thumbnail_path) = super::files::approve_staged_import(
+        &source_path,
+        thumbnail_path.as_deref(),
+        &directory,
+    )
+    .map_err(YouTubeImportError::from)?;
+    cleanup.keep = true;
     Ok(PreparedYouTubeImport {
         source_name: source_path.to_string_lossy().into_owned(),
-        thumbnail_path,
+        thumbnail_path: thumbnail_path.map(|path| path.to_string_lossy().into_owned()),
     })
 }
 
@@ -180,7 +204,16 @@ async fn download_thumbnail(url: &str, destination: &PathBuf) -> Result<(), Stri
     if !response.status().is_success() {
         return Err(format!("HTTP {}", response.status()));
     }
+    if response
+        .content_length()
+        .is_some_and(|length| length > super::files::MAX_THUMBNAIL_BYTES)
+    {
+        return Err("Thumbnail exceeds the maximum supported size.".into());
+    }
     let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > super::files::MAX_THUMBNAIL_BYTES {
+        return Err("Thumbnail exceeds the maximum supported size.".into());
+    }
     fs::write(destination, bytes).map_err(|error| error.to_string())?;
     Ok(())
 }

@@ -118,6 +118,7 @@ if (isTauri) {
     readFileBuffer: (filePath: string) => invoke<ArrayBuffer>('read_file_buffer', { path: filePath }),
     stageFileBuffer: (fileName: string, bytes: Uint8Array) =>
       invokeRaw<string>('stage_file_buffer', bytes, { 'x-file-name': encodeURIComponent(fileName) }),
+    cleanupImport: (paths: string[]) => invoke<void>('cleanup_import', { paths }),
     driveStatus: () => invoke<{ connected: boolean; account?: string }>('drive_status'),
     driveConnect: () => invoke<{ account?: string }>('drive_connect'),
     driveDisconnect: () => invoke<void>('drive_disconnect'),
@@ -143,7 +144,7 @@ if (isTauri) {
     onModelDownloadProgress: (listener: (percent: number) => void) =>
       subscribe<number>('model:download-progress', listener),
     onUpdaterState: (listener: (state: UpdaterState) => void) => subscribe<UpdaterState>('updater:state', listener),
-    getSystemRam: () => invoke<number>('system_ram'),
+    getSystemRam: () => invoke<number>('get_system_ram'),
     getStorageEstimate: () => invoke<{ usage: number; quota: number }>('get_storage_estimate'),
   }
 }

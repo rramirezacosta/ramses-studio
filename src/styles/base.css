@@ -39,13 +39,13 @@
   select:focus-visible,
   textarea:focus-visible,
   [role="menu"]:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 
   ::selection {
-    color: #fff;
-    background: color-mix(in srgb, var(--accent) 40%, transparent);
+    color: var(--text-on-accent);
+    background: var(--accent);
   }
 
   /* ── Reduced motion support ── */

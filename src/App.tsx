@@ -5,6 +5,7 @@ import { AudioEngine } from './audio/AudioEngine'
 import { SkeletonLoader } from './components/daw/SkeletonLoader'
 import { TrackLane } from './components/daw/TrackLane'
 import { Sidebar } from './components/layout/Sidebar'
+import { ImportStatusPanel } from './components/layout/ImportStatusPanel'
 import { LibraryManager } from './components/library/LibraryManager'
 import { TitleBar } from './components/layout/TitleBar'
 import { TransportBar } from './components/layout/TransportBar'
@@ -210,7 +211,7 @@ export default function App() {
       .finally(() => setRamChecked(true))
     const unsubscribe = window.api.onImportProgress(({ progress }) => {
       setImportProgress(progress)
-      setImportStage(undefined)
+      setImportStage(t('separatingStems'))
     })
     const unsubscribeImportStage = window.api.onImportStage(setImportStage)
     const unsubscribeModelProgress = window.api.onModelDownloadProgress((percent) => {
@@ -458,6 +459,17 @@ export default function App() {
           </div>
         </ErrorBoundary>
       </div>
+      <ImportStatusPanel
+        importing={importFlow.importing}
+        cancelling={importFlow.cancelling}
+        progress={importFlow.importProgress}
+        stage={importFlow.importStage}
+        failure={importFlow.importFailure}
+        onCancel={importFlow.cancelImport}
+        onRetry={importFlow.retryYouTubeImport}
+        onChooseLocalFile={importFlow.importLocalFile}
+        onDismiss={importFlow.dismissImportFailure}
+      />
       {dragOver && (
         <div className="drop-overlay" role="presentation">
           <div className="drop-overlay-card">{t('dropToImport')}</div>

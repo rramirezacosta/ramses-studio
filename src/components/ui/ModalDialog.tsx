@@ -6,6 +6,7 @@ interface ModalDialogProps {
   onClose: () => void
   /** False while an operation must not be dismissed (model download in progress). */
   dismissable?: boolean
+  disableTabNavigation?: boolean
   label?: string
   labelledBy?: string
   describedBy?: string
@@ -19,6 +20,7 @@ export function ModalDialog({
   children,
   onClose,
   dismissable = true,
+  disableTabNavigation = false,
   label,
   labelledBy,
   describedBy,
@@ -38,6 +40,9 @@ export function ModalDialog({
     <dialog
       ref={ref}
       className="dialog-backdrop app-dialog"
+      onKeyDown={(event) => {
+        if (disableTabNavigation && event.key === 'Tab') event.preventDefault()
+      }}
       onCancel={(event) => {
         event.preventDefault()
         if (dismissable) onClose()

@@ -106,7 +106,11 @@ commands are `npm run package:linux` and `npm run package:windows`; CI builds
 the Windows installer and portable ZIP on `windows-latest` when a `v*` tag is
 pushed. The portable ZIP needs the Microsoft Edge WebView2 Runtime, which is
 included with Windows 11 and most Windows 10 systems; the NSIS installer remains
-available for users who prefer setup. Tauri has no first-class Flatpak target;
+available for users who prefer setup. The release workflow also attaches an
+unsigned `.msix` package for later signing; Windows will not install it until it
+is signed with a trusted certificate. Its publisher identity must match the
+signing certificate (and the Partner Center identity for Store submission).
+Tauri has no first-class Flatpak target;
 the release workflow wraps the Linux Debian package with `flatpak-builder` and
 attaches a `.flatpak` bundle to tagged releases.
 

@@ -30,6 +30,12 @@ interface Params {
   ramWarning: boolean
 }
 
+export interface ImportFailure {
+  message: string
+  details: string
+  retryable: boolean
+}
+
 /** Validation errors from the native bridge carry a stable code, never translated prose. */
 function youtubeUrlValidationError(reason: unknown): YouTubeUrlError | undefined {
   if (!reason || typeof reason !== 'object' || !('code' in reason)) return
@@ -43,7 +49,10 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
   const [cancelling, setCancelling] = useState(false)
   const [importProgress, setImportProgress] = useState<number>()
   const [importStage, setImportStage] = useState<string>()
+  const [importFailure, setImportFailure] = useState<ImportFailure>()
   const importAbortRef = useRef<AbortController | null>(null)
+  const activeImportSourceRef = useRef<'local' | 'youtube' | null>(null)
+  const retryYouTubeUrlRef = useRef<string>()
   const modelSetupRef = useRef<Promise<boolean> | null>(null)
   const startupModelCheckRef = useRef(false)
   const duplicateResolveRef = useRef<((decision: 'replace' | 'keep' | undefined) => void) | null>(null)
@@ -97,7 +106,17 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
       } catch (reason) {
         // A cancelled import already reported its own outcome; don't double-report.
         if (importAbortRef.current?.signal.aborted) return false
-        setError(t('modelDownloadFailed', { message: errorMessage(reason, t('unknownImportError')) }))
+        const details = errorMessage(reason, t('unknownImportError'))
+        const message = t('modelDownloadFailed', { message: details })
+        if (activeImportSourceRef.current) {
+          setImportFailure({
+            message,
+            details,
+            retryable: activeImportSourceRef.current === 'youtube',
+          })
+        } else {
+          setError(message)
+        }
         return false
       } finally {
         closeDialog()
@@ -116,16 +135,19 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
     async (
       prepareImport: () => Promise<{ sourceName: string; thumbnailPath?: string } | null>,
       onPrepareError?: (reason: unknown) => boolean,
+      source: 'local' | 'youtube' = 'local',
     ) => {
       const controller = new AbortController()
       importAbortRef.current = controller
+      activeImportSourceRef.current = source
       let jobId: string | undefined
+      let prepared: { sourceName: string; thumbnailPath?: string } | null = null
       setImporting(true)
       setImportProgress(0)
-      setImportStage(undefined)
+      setImportStage(t('preparingImport'))
+      setImportFailure(undefined)
       setError(undefined)
       try {
-        let prepared: { sourceName: string; thumbnailPath?: string } | null
         try {
           prepared = await prepareImport()
         } catch (reason) {
@@ -153,6 +175,7 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
         const buffer = await window.api.readFileBuffer(prepared.sourceName)
         const audio = await decodeAudio(buffer, controller.signal)
         if (controller.signal.aborted) return
+        setImportStage(t('separatingStems'))
         const separated = await window.api.separateStems(audio)
         jobId = separated.jobId
         if (controller.signal.aborted) return
@@ -182,6 +205,7 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
         }
         if (controller.signal.aborted) return
 
+        setImportStage(t('savingSong'))
         const song = await library.persistSeparation(name, stems, cover)
         await selectSong(song)
         // Push the new song to Drive in the background once connected.
@@ -189,13 +213,23 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
       } catch (reason) {
         if (controller.signal.aborted || (reason instanceof Error && reason.name === 'AbortError')) return
         if (reason instanceof LibraryQuotaError) {
-          setError(t('storageFull'))
+          setImportFailure({ message: t('storageFull'), details: t('storageFull'), retryable: source === 'youtube' })
           return
         }
-        setError(t('importFailed', { message: errorMessage(reason, t('unknownImportError')) }))
+        const details = errorMessage(reason, t('unknownImportError'))
+        setImportFailure({
+          message: source === 'youtube' ? t('youtubeImportFailed') : t('importFailed', { message: details }),
+          details,
+          retryable: source === 'youtube',
+        })
       } finally {
         if (jobId) void window.api.discardStems(jobId).catch(() => undefined)
+        if (prepared) {
+          const paths = [prepared.sourceName, prepared.thumbnailPath].filter((path): path is string => Boolean(path))
+          await window.api.cleanupImport(paths).catch(() => undefined)
+        }
         importAbortRef.current = null
+        activeImportSourceRef.current = null
         setImporting(false)
         setImportProgress(undefined)
         setImportStage(undefined)
@@ -233,17 +267,20 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
       if (importAbortRef.current) return undefined
       const trimmed = url.trim()
       if (!trimmed) return undefined
+      retryYouTubeUrlRef.current = trimmed
       let validationError: YouTubeUrlError | undefined
       await importSong(
         () => window.api.prepareYouTubeImport(trimmed),
         (reason) => {
           validationError = youtubeUrlValidationError(reason)
           if (validationError) return true
-          // Close the dialog so the generic error banner in the workspace is visible.
+          // Close the dialog so the persistent import recovery panel is visible.
           closeDialog()
           return false
         },
+        'youtube',
       )
+      if (validationError) retryYouTubeUrlRef.current = undefined
       return validationError
     },
     [closeDialog, importSong],
@@ -255,11 +292,17 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
         const staged = await window.api.stageFileBuffer(file.name, new Uint8Array(await file.arrayBuffer()))
         await importSong(async () => ({ sourceName: staged }))
       } catch (reason) {
-        setError(t('importFailed', { message: errorMessage(reason, t('unknownImportError')) }))
+        const details = errorMessage(reason, t('unknownImportError'))
+        setImportFailure({ message: t('importFailed', { message: details }), details, retryable: false })
       }
     },
-    [importSong, setError, t],
+    [importSong, t],
   )
+
+  const retryYouTubeImport = useCallback(() => {
+    const url = retryYouTubeUrlRef.current
+    if (url) void importYouTubeAudio(url)
+  }, [importYouTubeAudio])
 
   // Offer the model download on launch, but after the low-RAM warning so the
   // two dialogs never stack. A ref keeps this to one check per mount.
@@ -274,11 +317,14 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
     cancelling,
     importProgress,
     importStage,
+    importFailure,
     setImportProgress,
     setImportStage,
     importLocalFile,
     importYouTubeAudio,
     importDroppedFile,
+    retryYouTubeImport,
+    dismissImportFailure: () => setImportFailure(undefined),
     cancelImport,
     resolveDuplicate,
     resolveModelDownload,

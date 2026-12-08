@@ -58,6 +58,7 @@ declare global {
       exportStems: (songName: string, stems: Array<{ name: string; data: Uint8Array }>) => Promise<string | null>
       readFileBuffer: (filePath: string) => Promise<ArrayBuffer>
       stageFileBuffer: (fileName: string, bytes: Uint8Array) => Promise<string>
+      cleanupImport: (paths: string[]) => Promise<void>
       driveStatus: () => Promise<{ connected: boolean; account?: string }>
       driveConnect: () => Promise<{ account?: string }>
       driveDisconnect: () => Promise<void>

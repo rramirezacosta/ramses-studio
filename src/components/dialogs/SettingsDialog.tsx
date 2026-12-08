@@ -48,7 +48,7 @@ export function SettingsDialog({ storage, theme, onThemeChange, onConnectDrive, 
   const [previewTheme, setPreviewTheme] = useState<string | null>(null)
 
   return (
-    <ModalDialog onClose={onClose} label={t('settings')}>
+    <ModalDialog onClose={onClose} label={t('settings')} disableTabNavigation>
       <div className="rename-dialog confirm-dialog settings-dialog">
         <h2 className="settings-dialog-title">{t('settings')}</h2>
         <div

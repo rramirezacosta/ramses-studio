@@ -18,7 +18,7 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
   }
 
   return (
-    <ModalDialog onClose={onClose} labelledBy="about-title">
+    <ModalDialog onClose={onClose} labelledBy="about-title" disableTabNavigation>
       <div className="rename-dialog about-dialog">
         <div className="about-header">
           <div className="about-icon-wrapper" onClick={handleIconClick}>

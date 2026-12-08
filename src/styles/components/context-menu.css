@@ -23,7 +23,7 @@
   }
   .song-menu:focus-visible,
   .input-context-menu:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
   @keyframes menu-entrance {
@@ -57,18 +57,18 @@
   }
   .song-menu button:hover,
   .input-context-menu button:hover {
-    border-color: rgba(204, 211, 255, 0.14);
-    color: #fff;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
     background: var(--glass-2);
   }
   .song-menu button.danger:hover {
-    border-color: rgba(220, 90, 110, 0.3);
+    border-color: color-mix(in srgb, var(--status-danger) 42%, transparent);
     color: var(--text-danger-soft);
-    background: rgba(202, 62, 85, 0.28);
+    background: color-mix(in srgb, var(--status-danger) 18%, var(--surface-menu));
   }
   .input-context-menu button:disabled {
     color: var(--text-muted);
-    opacity: 0.4;
+    opacity: 0.65;
     cursor: default;
   }
   .input-context-menu button:disabled:hover {

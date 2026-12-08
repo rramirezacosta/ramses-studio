@@ -45,6 +45,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/package-windows-portable.ps1
+      - name: Package Windows MSIX
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows-msix.ps1
       - name: Install Flatpak runtime
         if: runner.os == 'Linux'
         run: |
@@ -128,4 +132,5 @@ jobs:
             release-assets/**/*.rpm
             release-assets/**/*.exe
             release-assets/**/*.zip
+            release-assets/**/*.msix
             release-assets/**/*.flatpak

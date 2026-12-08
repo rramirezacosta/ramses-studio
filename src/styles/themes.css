@@ -31,17 +31,40 @@
     --space-7: 48px;
 
     /* Semantic colors */
-    --text-primary: #edf0ff;
-    --text-secondary: #9da6c0;
-    --text-muted: #7a82a0;
-    --text-heading: #f4f4ff;
-    --text-body: #bdc4d9;
-    --text-danger-soft: var(--text-danger-soft);
-    --text-accent-soft: var(--text-accent-soft);
-    --surface-menu: var(--surface-menu);
-    --border-input: var(--border-input);
-    --border-input-hover: var(--border-input-hover);
-    --border-faint: var(--border-faint);
+    --text-primary: #f3f5ff;
+    --text-secondary: #bcc5d9;
+    --text-muted: #9aa5bd;
+    --text-heading: #f8f8ff;
+    --text-body: #d2d8e6;
+    --text-on-accent: #17152a;
+    --text-danger-soft: var(--status-danger);
+    --text-accent-soft: var(--accent-bright);
+    --status-success: #69dfa3;
+    --status-warning: #ffd166;
+    --status-danger: #ff8496;
+    --status-info: #70bdff;
+
+    /* Surfaces */
+    --surface-base: var(--bg-2);
+    --surface-sunken: color-mix(in srgb, var(--bg-2) 85%, black);
+    --surface-panel: var(--bg-3);
+    --surface-raised: var(--bg-1);
+    --surface-raised-high: color-mix(in srgb, var(--bg-1) 96%, white);
+    --surface-overlay: color-mix(in srgb, var(--bg-1) 92%, black);
+    --surface-menu: color-mix(in srgb, var(--bg-1) 96%, black);
+    --surface-input: color-mix(in srgb, var(--bg-2) 72%, black);
+    --surface-hover: rgba(255, 255, 255, 0.07);
+    --surface-selected: color-mix(in srgb, var(--accent) 18%, transparent);
+    --surface-accent: color-mix(in srgb, var(--accent) 24%, transparent);
+
+    /* Borders and focus */
+    --border-faint: rgba(220, 227, 255, 0.13);
+    --border-subtle: rgba(220, 227, 255, 0.17);
+    --border-strong: rgba(220, 227, 255, 0.42);
+    --border-input: rgba(220, 227, 255, 0.4);
+    --border-input-hover: rgba(220, 227, 255, 0.5);
+    --focus-ring: var(--accent-bright);
+    --focus-glow: color-mix(in srgb, var(--focus-ring) 28%, transparent);
 
     /* Border radius scale */
     --radius-sm: 6px;
@@ -51,7 +74,7 @@
 
     /* Panel */
     --panel-radius: 16px;
-    --panel-border: rgba(205, 210, 255, 0.11);
+    --panel-border: var(--border-subtle);
     --panel-shadow:
       0 18px 46px rgba(0, 0, 0, 0.35), inset 0 1px rgba(255, 255, 255, 0.05);
 
@@ -122,6 +145,7 @@
 
   [data-theme="adwaita"] {
     --accent: #3584e4;
+    --text-on-accent: #07101f;
     --glow-1: rgba(53, 132, 228, 0.13);
     --glow-2: rgba(28, 113, 216, 0.07);
     --bg-1: #272727;
@@ -131,6 +155,7 @@
 
   [data-theme="ocean"] {
     --accent: #55b2ff;
+    --text-on-accent: #071a2a;
     --glow-1: rgba(47, 127, 209, 0.18);
     --glow-2: rgba(46, 196, 182, 0.09);
     --bg-1: #060d19;
@@ -140,6 +165,7 @@
 
   [data-theme="ember"] {
     --accent: #ff9e64;
+    --text-on-accent: #28160e;
     --glow-1: rgba(214, 84, 32, 0.16);
     --glow-2: rgba(240, 150, 60, 0.07);
     --bg-1: #130a07;
@@ -149,6 +175,7 @@
 
   [data-theme="aurora"] {
     --accent: #4fd88f;
+    --text-on-accent: #092417;
     --glow-1: rgba(22, 140, 86, 0.15);
     --glow-2: rgba(90, 200, 140, 0.07);
     --bg-1: #060f0c;
@@ -158,6 +185,7 @@
 
   [data-theme="orchid"] {
     --accent: #f386d8;
+    --text-on-accent: #260d20;
     --glow-1: rgba(196, 56, 164, 0.15);
     --glow-2: rgba(240, 105, 180, 0.07);
     --bg-1: #110810;

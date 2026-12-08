@@ -21,6 +21,7 @@ pub fn run() {
             commands::youtube::prepare_youtube_import,
             commands::files::read_file_buffer,
             commands::files::stage_file_buffer,
+            commands::files::cleanup_import,
             commands::files::cancel_import,
             commands::separation::model_status,
             commands::separation::download_model,
