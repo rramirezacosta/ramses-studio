@@ -1,6 +1,6 @@
 [package]
 name = "ramses-studio"
-version = "2.0.1"
+version = "2.0.2"
 description = "Ramses Studio"
 authors = ["Rodolfo Ramirez Acosta <rodolfo@itepo.mx>"]
 edition = "2021"
