@@ -97,7 +97,7 @@ Create distributable bundles (written to `src-tauri/target/release/bundle/`):
 | Platform | Command | Output |
 | --- | --- | --- |
 | Linux | `make linux` | AppImage and RPM |
-| Windows | `make windows` (on a Windows host) | `Ramses Studio_2.0.0_x64-setup.exe` |
+| Windows | `make windows` (on a Windows host) | `Ramses Studio_2.0.1_x64-setup.exe` |
 | Windows portable | `npm run package:windows:portable` (on a Windows host) | Portable ZIP |
 
 Tauri bundles for the host OS only. On Linux or macOS, `make windows` exits with
