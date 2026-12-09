@@ -22,9 +22,14 @@
   padding: var(--space-5);
   border: 0;
   overflow: auto;
+  background: transparent;
+  backdrop-filter: none;
+  animation: none;
 }
 .app-dialog::backdrop {
-  background: transparent;
+  background: color-mix(in srgb, var(--surface-overlay) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  animation: backdrop-fade-in 0.25s ease both;
 }
 .rename-dialog {
   display: grid;

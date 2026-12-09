@@ -28,7 +28,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         self.postMessage({ type: 'decode-on-main', id: message.id, buffer: message.buffer }, [message.buffer])
         return
       }
-      const context = new OfflineAudioContext(1, 1, 44100)
+      const context = new OfflineAudioContext(2, 1, 44100)
       const audioBuffer = await context.decodeAudioData(message.buffer)
       const channels: Float32Array[] = []
       for (let index = 0; index < audioBuffer.numberOfChannels; index += 1) {

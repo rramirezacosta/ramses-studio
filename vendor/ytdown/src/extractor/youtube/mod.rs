@@ -265,15 +265,16 @@ impl YoutubeExtractor {
         let visitor = it.visitor_data().await;
 
         // ANDROID_VR first: its `videoplayback` URLs are not Proof-of-Origin
-        // gated, so full-length downloads succeed without a PO token. Try IOS
-        // and TV before plain ANDROID, whose URLs can be PO-token gated.
+        // gated, so full-length downloads succeed without a PO token. Try TV
+        // and plain ANDROID before IOS; keep IOS as a fallback if they have no
+        // downloadable streams.
         let mut last_err = None;
         let mut last_response = None;
         for client in [
             ClientKind::AndroidVr,
-            ClientKind::Ios,
             ClientKind::Tv,
             ClientKind::Android,
+            ClientKind::Ios,
         ] {
             match it.player(id, client, sts, visitor.as_deref()).await {
                 Ok(resp) => {
@@ -353,7 +354,7 @@ impl YoutubeExtractor {
                     continue;
                 }
             };
-            out.push(build_format(raw, url));
+            out.push(build_format(raw, url, &response.http_headers));
         }
         Ok(out)
     }
@@ -482,7 +483,7 @@ fn format_upload_date(s: &str) -> String {
 }
 
 /// Build a [`Format`] from a raw descriptor and an already-resolved URL.
-fn build_format(raw: &RawFormat, url: String) -> Format {
+fn build_format(raw: &RawFormat, url: String, http_headers: &[(String, String)]) -> Format {
     let (container, video, audio) = parse_mime(&raw.mime_type, raw);
     Format {
         itag: Some(raw.itag),
@@ -496,7 +497,7 @@ fn build_format(raw: &RawFormat, url: String) -> Format {
             .as_deref()
             .and_then(|s| s.parse::<u64>().ok()),
         bitrate: raw.bitrate,
-        http_headers: Vec::new(),
+        http_headers: http_headers.to_vec(),
     }
 }
 
@@ -687,14 +688,175 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(*requested_clients.lock().unwrap(), vec!["ANDROID_VR", "IOS"]);
+        assert_eq!(
+            *requested_clients.lock().unwrap(),
+            vec!["ANDROID_VR", "TVHTML5", "ANDROID", "IOS"]
+        );
+        assert_eq!(
+            response
+                .streaming_data
+                .as_ref()
+                .unwrap()
+                .adaptive_formats
+                .len(),
+            1
+        );
+
+        let context = ExtractorContext::new(Arc::new(crate::transport::ReqwestClient::new(
+            reqwest::Client::new(),
+        )));
+        let formats = extractor.build_formats(&context, &response).await.unwrap();
+        assert_eq!(
+            formats[0].http_headers,
+            vec![
+                (
+                    "User-Agent".to_string(),
+                    "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)"
+                        .to_string(),
+                ),
+                ("Referer".to_string(), "https://www.youtube.com/".to_string()),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn prefers_tv_streams_over_ios_streams() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/visitor_id"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "responseContext": { "visitorData": "visitor" }
+            })))
+            .mount(&server)
+            .await;
+
+        let requested_clients = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured_clients = requested_clients.clone();
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/player"))
+            .respond_with(move |request: &Request| {
+                let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+                let client = body["context"]["client"]["clientName"]
+                    .as_str()
+                    .unwrap()
+                    .to_string();
+                captured_clients.lock().unwrap().push(client.clone());
+                if client == "ANDROID_VR" {
+                    return ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                        "playabilityStatus": { "status": "OK" },
+                        "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
+                        "streamingData": { "formats": [], "adaptiveFormats": [] }
+                    }));
+                }
+                let itag = if client == "TVHTML5" { 22 } else { 140 };
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "playabilityStatus": { "status": "OK" },
+                    "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
+                    "streamingData": {
+                        "formats": [{
+                            "itag": itag,
+                            "url": format!("https://media.test/{client}.mp4"),
+                            "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\""
+                        }],
+                        "adaptiveFormats": []
+                    }
+                }))
+            })
+            .mount(&server)
+            .await;
+
+        let extractor = YoutubeExtractor::with_base_url(server.uri());
+        let innertube = InnerTube::with_base_url(
+            Arc::new(crate::transport::ReqwestClient::new(reqwest::Client::new())),
+            server.uri(),
+        );
+        let response = extractor
+            .fetch_player_with_fallback(&innertube, "dQw4w9WgXcQ", None)
+            .await
+            .unwrap();
+
+        assert_eq!(*requested_clients.lock().unwrap(), vec!["ANDROID_VR", "TVHTML5"]);
+        assert_eq!(
+            response
+                .streaming_data
+                .unwrap()
+                .formats
+                .first()
+                .unwrap()
+                .itag,
+            22
+        );
+    }
+
+    #[tokio::test]
+    async fn prefers_android_streams_over_ios_streams() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/visitor_id"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "responseContext": { "visitorData": "visitor" }
+            })))
+            .mount(&server)
+            .await;
+
+        let requested_clients = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured_clients = requested_clients.clone();
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/player"))
+            .respond_with(move |request: &Request| {
+                let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+                let client = body["context"]["client"]["clientName"]
+                    .as_str()
+                    .unwrap()
+                    .to_string();
+                captured_clients.lock().unwrap().push(client.clone());
+                if client == "ANDROID_VR" || client == "TVHTML5" {
+                    return ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                        "playabilityStatus": { "status": "OK" },
+                        "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
+                        "streamingData": { "formats": [], "adaptiveFormats": [] }
+                    }));
+                }
+                let itag = if client == "ANDROID" { 140 } else { 251 };
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "playabilityStatus": { "status": "OK" },
+                    "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
+                    "streamingData": {
+                        "formats": [],
+                        "adaptiveFormats": [{
+                            "itag": itag,
+                            "url": format!("https://media.test/{client}.webm"),
+                            "mimeType": "audio/webm; codecs=\"opus\""
+                        }]
+                    }
+                }))
+            })
+            .mount(&server)
+            .await;
+
+        let extractor = YoutubeExtractor::with_base_url(server.uri());
+        let innertube = InnerTube::with_base_url(
+            Arc::new(crate::transport::ReqwestClient::new(reqwest::Client::new())),
+            server.uri(),
+        );
+        let response = extractor
+            .fetch_player_with_fallback(&innertube, "dQw4w9WgXcQ", None)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            *requested_clients.lock().unwrap(),
+            vec!["ANDROID_VR", "TVHTML5", "ANDROID"]
+        );
         assert_eq!(
             response
                 .streaming_data
                 .unwrap()
                 .adaptive_formats
-                .len(),
-            1
+                .first()
+                .unwrap()
+                .itag,
+            140
         );
     }
 

@@ -39,6 +39,20 @@ describe('DialogsOverlay', () => {
     expect(useDialogStore.getState().dialog).toBeUndefined()
   })
 
+  it('closes the import dialog immediately when importing a YouTube URL', () => {
+    const importYouTubeAudio = vi.fn(() => new Promise<undefined>(() => {}))
+    useDialogStore.getState().open({ kind: 'import' })
+    render(<DialogsOverlay {...props} importYouTubeAudio={importYouTubeAudio} />)
+
+    fireEvent.change(screen.getByPlaceholderText('https://www.youtube.com/watch?v=...'), {
+      target: { value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+    expect(importYouTubeAudio).toHaveBeenCalledWith('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(useDialogStore.getState().dialog).toBeUndefined()
+  })
+
   it('keeps Tab navigation enabled in other dialogs', () => {
     useDialogStore.getState().open({
       kind: 'confirm',

@@ -157,7 +157,9 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
                 break;
             }
             Err(error) => {
-                last_error = error.to_string();
+                last_error = error
+                    .to_string()
+                    .replace(&format.url, "<signed media URL redacted>");
                 eprintln!("[youtube] itag={:?} failed: {last_error}", format.itag);
                 let _ = fs::remove_file(&source_path);
             }

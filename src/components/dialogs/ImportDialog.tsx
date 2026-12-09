@@ -38,6 +38,7 @@ export function ImportDialog({ initialUrl, preparing, onImportLocal, onImportYou
       return
     }
     setError(undefined)
+    onCancel()
     void onImportYouTube(url).then((bridgeError) => {
       if (bridgeError) {
         setError(bridgeError)

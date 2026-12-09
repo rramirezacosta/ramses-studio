@@ -165,6 +165,14 @@ impl ClientKind {
             },
         }
     }
+
+    /// Headers the media endpoint expects for URLs returned to this client.
+    fn download_headers(&self) -> Vec<(String, String)> {
+        vec![
+            ("User-Agent".to_string(), self.params().user_agent.to_string()),
+            ("Referer".to_string(), "https://www.youtube.com/".to_string()),
+        ]
+    }
 }
 
 /// A browse request: either a fresh `browse_id` or a `continuation` token.
@@ -309,8 +317,9 @@ impl InnerTube {
             );
         }
         let resp = self.post("player", client, body).await?;
-        let parsed: PlayerResponse = read_bounded_json(resp, "innertube/player")?;
+        let mut parsed: PlayerResponse = read_bounded_json(resp, "innertube/player")?;
         parsed.playability_status.ensure_ok()?;
+        parsed.http_headers = client.download_headers();
         Ok(parsed)
     }
 
@@ -382,6 +391,9 @@ impl InnerTube {
 pub(crate) struct PlayerResponse {
     /// Whether the video is playable, and why not if it isn't.
     pub playability_status: PlayabilityStatus,
+    /// Request headers that must accompany media URLs from this player client.
+    #[serde(skip)]
+    pub http_headers: Vec<(String, String)>,
     /// Core video metadata. Optional because non-playable responses (e.g.
     /// `LOGIN_REQUIRED`) omit it; keeping it optional lets such responses
     /// deserialize so [`PlayabilityStatus::ensure_ok`] maps them to a typed
