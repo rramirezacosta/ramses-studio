@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
 
+export {}
+
 type PeakEntry = { min: number; max: number }
 
 type DecodeRequest = {
