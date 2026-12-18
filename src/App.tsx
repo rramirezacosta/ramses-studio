@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Music, Repeat2, SlidersVertical, VolumeX } from 'lucide-react'
+import { Download, Music, Repeat2, SlidersVertical, VolumeX, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { AudioEngine } from './audio/AudioEngine'
 import { SkeletonLoader } from './components/daw/SkeletonLoader'
@@ -250,6 +250,13 @@ export default function App() {
     }
   }, [ramWarning, ramGb])
 
+  // Auto-dismiss transient status notices after a few seconds.
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(undefined), 5000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
   // Surface the first unresolved sync conflict as a dialog, unless the user dismissed it.
   useEffect(() => {
     const next = sync.conflicts.find((name) => !dismissedConflictsRef.current.has(name))
@@ -389,12 +396,32 @@ export default function App() {
                 </div>
                 {(error || library.unavailable) && (
                   <div className="error-message" role="alert">
-                    {error ?? t('readingLibraryFailed', { message: library.unavailable ?? '' })}
+                    <span>{error ?? t('readingLibraryFailed', { message: library.unavailable ?? '' })}</span>
+                    {error && (
+                      <button
+                        type="button"
+                        className="banner-dismiss"
+                        onClick={() => setError(undefined)}
+                        aria-label={t('close')}
+                        title={t('close')}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                   </div>
                 )}
                 {notice && (
                   <div className="status-message" role="status">
-                    {notice}
+                    <span>{notice}</span>
+                    <button
+                      type="button"
+                      className="banner-dismiss"
+                      onClick={() => setNotice(undefined)}
+                      aria-label={t('close')}
+                      title={t('close')}
+                    >
+                      <X size={14} />
+                    </button>
                   </div>
                 )}
                 <div className="tracks" ref={tracksRef}>

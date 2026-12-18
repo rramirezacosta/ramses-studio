@@ -82,7 +82,8 @@
   height: 5px;
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--glass-3);
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  border: 1px solid var(--border-input);
 }
 .import-status-progress span {
   display: block;

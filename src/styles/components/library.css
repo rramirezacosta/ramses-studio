@@ -307,7 +307,8 @@
   min-width: 80px;
   height: 6px;
   border-radius: var(--radius-full);
-  background: var(--glass-2);
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  border: 1px solid var(--border-input);
   overflow: hidden;
 }
 .library-progress-fill {

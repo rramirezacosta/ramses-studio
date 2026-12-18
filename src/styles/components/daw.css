@@ -208,28 +208,47 @@
   color: var(--text-secondary);
   letter-spacing: 0.04em;
 }
-.error-message {
-  margin: 10px 14px 0;
-  padding: 10px 14px 10px 16px;
-  border: 1px solid color-mix(in srgb, var(--status-danger) 34%, transparent);
-  border-left: 3px solid var(--status-danger);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  background: color-mix(in srgb, var(--status-danger) 16%, var(--surface-panel));
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
+.error-message,
 .status-message {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   margin: 10px 14px 0;
-  padding: 10px 14px 10px 16px;
-  border: 1px solid color-mix(in srgb, var(--status-success) 34%, transparent);
-  border-left: 3px solid var(--status-success);
+  padding: 10px 12px 10px 16px;
   border-radius: var(--radius-sm);
   color: var(--text-primary);
-  background: color-mix(in srgb, var(--status-success) 14%, var(--surface-panel));
   font-size: var(--text-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.error-message {
+  border: 1px solid color-mix(in srgb, var(--status-danger) 34%, transparent);
+  border-left: 3px solid var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger) 16%, var(--surface-panel));
+}
+.status-message {
+  border: 1px solid color-mix(in srgb, var(--status-success) 34%, transparent);
+  border-left: 3px solid var(--status-success);
+  background: color-mix(in srgb, var(--status-success) 14%, var(--surface-panel));
+}
+.banner-dismiss {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0;
+  transition: var(--transition-base);
+}
+.banner-dismiss:hover {
+  background: var(--glass-2);
+  color: var(--text-primary);
 }
 .tracks {
   overflow-y: auto;
