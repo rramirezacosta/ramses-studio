@@ -85,10 +85,14 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
         engine.setLoopRange()
         setTracks(loaded)
         setActiveSong(target.name)
-        const restoredLoop = savedPractice?.loopRange
+        const restoredLoop =
+          savedPractice?.loopRange && savedPractice.loopRange[1] - savedPractice.loopRange[0] >= 2
+            ? savedPractice.loopRange
+            : undefined
+        const restoredLooping = Boolean(restoredLoop && savedPractice?.looping)
         setLoopRange(restoredLoop)
-        setLooping(Boolean(savedPractice?.looping))
-        if (restoredLoop) engine.setLoopRange({ start: restoredLoop[0], end: restoredLoop[1] })
+        setLooping(restoredLooping)
+        if (restoredLoop && restoredLooping) engine.setLoopRange({ start: restoredLoop[0], end: restoredLoop[1] })
         setClockTime(0)
         setTransport({ duration: engine.duration, isPlaying: false })
         await library.touchSong(target.name, { duration: engine.duration })
@@ -111,11 +115,12 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
   )
 
   const updateLoopRange = useCallback((range: [number, number]) => {
-    setLoopRange(range[1] - range[0] >= 0.05 ? range : undefined)
+    setLoopRange(range[1] - range[0] >= 2 ? range : undefined)
   }, [])
 
   const startLoopRange = useCallback(
     (range: [number, number]) => {
+      if (range[1] - range[0] < 2) return
       engine.setLoopRange({ start: range[0], end: range[1] })
       engine.seek(range[0])
       if (!engine.isPlaying) engine.play()

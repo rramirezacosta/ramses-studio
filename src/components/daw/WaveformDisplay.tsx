@@ -170,10 +170,18 @@ export const WaveformDisplay = memo(function WaveformDisplay({
   const finishRangeSelection = (event: PointerEvent<HTMLDivElement>) => {
     if (dragStart.current === undefined) return
     const end = timeAt(event)
-    if (Math.abs(end - dragStart.current) < 0.05) {
+    const range: [number, number] = [Math.min(dragStart.current, end), Math.max(dragStart.current, end)]
+    const seekOutsideRange = () => {
+      if (loopRange && (end < loopRange[0] || end > loopRange[1])) onClearRange()
       onSeek(end)
+    }
+    if (range[1] - range[0] < 0.05) {
+      seekOutsideRange()
+    } else if (range[1] - range[0] < 2) {
+      // Too short to be a useful loop; treat as a seek.
+      onRangeChange([0, 0])
+      seekOutsideRange()
     } else {
-      const range: [number, number] = [Math.min(dragStart.current, end), Math.max(dragStart.current, end)]
       onRangeChange(range)
       onRangeCommit(range)
     }

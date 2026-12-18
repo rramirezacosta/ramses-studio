@@ -69,7 +69,8 @@ export class AudioEngine {
     void context.resume()
     this.offset = Math.min(offset, this.duration)
     this.offset = this.normalizeLoopPosition(this.offset)
-    const scheduledStart = context.currentTime + 0.03
+    // Extra scheduling headroom reduces rare start-time underruns/jitter.
+    const scheduledStart = context.currentTime + 0.08
     this.startedAt = scheduledStart - this.offset
     this.tracks.forEach((track) => {
       const channel = this.channels.get(track.id)!
@@ -147,7 +148,7 @@ export class AudioEngine {
 
   setLoopRange(range?: { start: number; end: number }) {
     const position = this.position
-    this.loopRange = range && range.end - range.start >= 0.05 ? range : undefined
+    this.loopRange = range && range.end - range.start >= 2 ? range : undefined
     if (!this.playing) return
     this.stopSources()
     this.playing = false
@@ -212,7 +213,9 @@ export class AudioEngine {
 
   private ensureContext() {
     if (!this.context) {
-      this.context = new AudioContext()
+      // 'playback' favors stable output over low latency, which helps avoid
+      // the occasional underrun/jitter on some devices.
+      this.context = new AudioContext({ latencyHint: 'playback' })
       this.master = this.context.createGain()
       this.master.connect(this.context.destination)
     }
