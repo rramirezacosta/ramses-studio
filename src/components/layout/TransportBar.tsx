@@ -39,13 +39,31 @@ export const TransportBar = memo(function TransportBar(props: Props) {
   return (
     <header className={`transport${isPlaying ? ' playing' : ''}`}>
       <div className="transport-controls">
-        <button className="icon-button" onClick={props.onStop} disabled={!hasSong} title={t('returnToStart')}>
+        <button
+          className="icon-button"
+          onClick={props.onStop}
+          disabled={!hasSong}
+          title={t('stop')}
+          aria-label={t('stop')}
+        >
           <Square size={16} />
         </button>
-        <button className="play-button" onClick={props.onPlayPause} disabled={!hasSong} title={t('playPause')}>
+        <button
+          className="play-button"
+          onClick={props.onPlayPause}
+          disabled={!hasSong}
+          title={t('playPause')}
+          aria-label={t('playPause')}
+        >
           {isPlaying ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
         </button>
-        <button className="icon-button" onClick={() => props.onSeek(0)} disabled={!hasSong} title={t('returnToStart')}>
+        <button
+          className="icon-button"
+          onClick={() => props.onSeek(0)}
+          disabled={!hasSong}
+          title={t('returnToStart')}
+          aria-label={t('returnToStart')}
+        >
           <RotateCcw size={16} />
         </button>
         <button
