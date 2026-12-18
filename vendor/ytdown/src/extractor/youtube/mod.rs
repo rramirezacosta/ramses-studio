@@ -264,14 +264,19 @@ impl YoutubeExtractor {
         // mock servers that don't implement `visitor_id` still work).
         let visitor = it.visitor_data().await;
 
-        // ANDROID_VR first: its `videoplayback` URLs are not Proof-of-Origin
-        // gated, so full-length downloads succeed without a PO token. Try TV
-        // and plain ANDROID before IOS; keep IOS as a fallback if they have no
-        // downloadable streams.
+        // VISIONOS first: its `videoplayback` URLs are not Proof-of-Origin
+        // gated, so full-length ranged downloads succeed without a PO token.
+        // ANDROID_VR used to be the ungated fallback but now answers
+        // LOGIN_REQUIRED for most videos. Samsung TV often returns ciphered
+        // formats for videos VISIONOS refuses (e.g. made-for-kids) and is
+        // solvable via the player JS. Plain ANDROID/IOS are last because their
+        // URLs are 403-gated without a PO token.
         let mut last_err = None;
         let mut last_response = None;
         for client in [
+            ClientKind::VisionOs,
             ClientKind::AndroidVr,
+            ClientKind::TvSamsung,
             ClientKind::Tv,
             ClientKind::Android,
             ClientKind::Ios,
@@ -380,7 +385,7 @@ impl YoutubeExtractor {
                 return Ok(found.clone());
             }
         }
-        let solved = Arc::new(PlayerSolver::from_js(&js)?);
+        let solved = Arc::new(PlayerSolver::from_js(&js).await?);
         let mut cache = ctx.player_cache.lock().await;
         let entry = cache.entry(version).or_insert_with(|| solved.clone());
         Ok(entry.clone())
@@ -690,7 +695,7 @@ mod tests {
 
         assert_eq!(
             *requested_clients.lock().unwrap(),
-            vec!["ANDROID_VR", "TVHTML5", "ANDROID", "IOS"]
+            vec!["VISIONOS", "ANDROID_VR", "TVHTML5", "TVHTML5", "ANDROID", "IOS"]
         );
         assert_eq!(
             response
@@ -720,6 +725,82 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn prefers_visionos_streams() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/visitor_id"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "responseContext": { "visitorData": "visitor" }
+            })))
+            .mount(&server)
+            .await;
+
+        let requested_clients = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured_clients = requested_clients.clone();
+        let captured_version = Arc::new(std::sync::Mutex::new(None));
+        let version_sink = captured_version.clone();
+        Mock::given(method("POST"))
+            .and(path("/youtubei/v1/player"))
+            .respond_with(move |request: &Request| {
+                let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+                let client = body["context"]["client"]["clientName"]
+                    .as_str()
+                    .unwrap()
+                    .to_string();
+                captured_clients.lock().unwrap().push(client.clone());
+                if client == "VISIONOS" {
+                    *version_sink.lock().unwrap() = body["context"]["client"]["clientVersion"]
+                        .as_str()
+                        .map(str::to_string);
+                    return ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                        "playabilityStatus": { "status": "OK" },
+                        "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
+                        "streamingData": {
+                            "formats": [],
+                            "adaptiveFormats": [{
+                                "itag": 140,
+                                "url": "https://media.test/visionos.m4a",
+                                "mimeType": "audio/mp4; codecs=\"mp4a.40.2\""
+                            }]
+                        }
+                    }));
+                }
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "playabilityStatus": { "status": "OK" },
+                    "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
+                    "streamingData": { "formats": [], "adaptiveFormats": [] }
+                }))
+            })
+            .mount(&server)
+            .await;
+
+        let extractor = YoutubeExtractor::with_base_url(server.uri());
+        let innertube = InnerTube::with_base_url(
+            Arc::new(crate::transport::ReqwestClient::new(reqwest::Client::new())),
+            server.uri(),
+        );
+        let response = extractor
+            .fetch_player_with_fallback(&innertube, "dQw4w9WgXcQ", None)
+            .await
+            .unwrap();
+
+        // VISIONOS must be tried first and short-circuit the remaining clients.
+        assert_eq!(*requested_clients.lock().unwrap(), vec!["VISIONOS"]);
+        assert_eq!(captured_version.lock().unwrap().as_deref(), Some("1.02"));
+        assert_eq!(
+            response
+                .streaming_data
+                .as_ref()
+                .unwrap()
+                .adaptive_formats
+                .first()
+                .unwrap()
+                .itag,
+            140
+        );
+    }
+
+    #[tokio::test]
     async fn prefers_tv_streams_over_ios_streams() {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
@@ -741,7 +822,7 @@ mod tests {
                     .unwrap()
                     .to_string();
                 captured_clients.lock().unwrap().push(client.clone());
-                if client == "ANDROID_VR" {
+                if client == "VISIONOS" || client == "ANDROID_VR" {
                     return ResponseTemplate::new(200).set_body_json(serde_json::json!({
                         "playabilityStatus": { "status": "OK" },
                         "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
@@ -775,7 +856,10 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(*requested_clients.lock().unwrap(), vec!["ANDROID_VR", "TVHTML5"]);
+        assert_eq!(
+            *requested_clients.lock().unwrap(),
+            vec!["VISIONOS", "ANDROID_VR", "TVHTML5"]
+        );
         assert_eq!(
             response
                 .streaming_data
@@ -810,7 +894,7 @@ mod tests {
                     .unwrap()
                     .to_string();
                 captured_clients.lock().unwrap().push(client.clone());
-                if client == "ANDROID_VR" || client == "TVHTML5" {
+                if client == "VISIONOS" || client == "ANDROID_VR" || client == "TVHTML5" {
                     return ResponseTemplate::new(200).set_body_json(serde_json::json!({
                         "playabilityStatus": { "status": "OK" },
                         "videoDetails": { "videoId": "dQw4w9WgXcQ", "title": "Test" },
@@ -846,7 +930,7 @@ mod tests {
 
         assert_eq!(
             *requested_clients.lock().unwrap(),
-            vec!["ANDROID_VR", "TVHTML5", "ANDROID"]
+            vec!["VISIONOS", "ANDROID_VR", "TVHTML5", "TVHTML5", "ANDROID"]
         );
         assert_eq!(
             response

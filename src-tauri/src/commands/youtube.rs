@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::Emitter;
@@ -63,11 +64,39 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         return Err(YouTubeImportError::validation("unsupportedYouTubePlaylist", "Only single YouTube videos are supported."));
     }
 
+    const MAX_ATTEMPTS: usize = 4; // 1 initial attempt + 3 retries
+    let mut last_error: Option<YouTubeImportError> = None;
+
+    for attempt in 1..=MAX_ATTEMPTS {
+        if attempt > 1 {
+            let _ = app.emit("songs:import-stage", "Retrying YouTube import...");
+            eprintln!("[youtube] retrying import (attempt {attempt}/{MAX_ATTEMPTS}) for {url}");
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+
+        match prepare_youtube_import_once(&app, &url).await {
+            Ok(result) => return Ok(result),
+            Err(error) => {
+                eprintln!("[youtube] attempt {attempt}/{MAX_ATTEMPTS} failed: {}", error.message);
+                last_error = Some(error);
+            }
+        }
+    }
+
+    Err(last_error.unwrap_or_else(|| {
+        "Could not download YouTube audio: unknown error".to_string().into()
+    }))
+}
+
+async fn prepare_youtube_import_once(
+    app: &tauri::AppHandle,
+    url: &str,
+) -> Result<PreparedYouTubeImport, YouTubeImportError> {
     eprintln!("[youtube] resolving {url}");
     let _ = app.emit("songs:import-stage", "Fetching video info...");
     let client = Ytdown::builder().build().map_err(|error| error.to_string())?;
     let info = client
-        .resolve(&url)
+        .resolve(url)
         .await
         .map_err(|error| format!("Could not fetch video info: {error}"))?;
     let MediaInfo::Single(video) = info else {
@@ -80,10 +109,9 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
         video.formats.len()
     );
 
-    // Prefer a progressive (muxed) format: on networks without a PO token,
-    // YouTube's adaptive audio streams are frequently 403-gated while the
-    // progressive stream downloads normally. Keep the best audio-only stream as
-    // a fallback for videos without a progressive representation.
+    // Prefer a progressive (muxed) format when the resolved client offers one,
+    // then fall back to the best audio-only stream. The VISIONOS client selected
+    // by the extractor serves both kinds without a PO token.
     let mut candidates: Vec<&ytdown::Format> = Vec::new();
     for format in [video.formats().best_progressive(), video.formats().best_audio()] {
         if let Ok(format) = format {

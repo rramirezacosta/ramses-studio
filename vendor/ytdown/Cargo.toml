@@ -83,6 +83,10 @@ version = "0.1"
 [dependencies.boa_engine]
 version = "0.20"
 
+[dependencies.rquickjs]
+version = "0.9"
+features = ["futures"]
+
 [dependencies.futures]
 version = "0.3"
 

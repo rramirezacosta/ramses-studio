@@ -65,9 +65,10 @@ npm run debug:youtube -- 'https://www.youtube.com/watch?v=oaWEdtlDsXw'
 ```
 
 It runs the same `ytdown` engine as the app and prints every step. `vendor/ytdown`
-contains a one-line patch that prefers the ANDROID InnerTube client — the
-default iOS fallback produces 403-gated URLs on some networks — wired in via
-Cargo's `[patch.crates-io]`.
+contains a patch that prefers the VISIONOS InnerTube client: without a PO token,
+YouTube's ANDROID/IOS media URLs are `403 Forbidden` for ranged downloads,
+while VISIONOS URLs serve the full file. It is wired in via Cargo's
+`[patch.crates-io]`.
 
 In `npm run dev`, renderer logs are mirrored to the terminal by a `debug_log`
 command (prefixed with `[webview]`), and the Rust backend writes its own

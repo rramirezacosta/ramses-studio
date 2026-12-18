@@ -28,12 +28,67 @@ const EVAL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Sets a loop-iteration limit (defends against `while(1){}` in
 /// attacker-influenced player JS) on top of boa's default recursion/stack
 /// limits. Exceeding any limit throws a catchable JS error rather than hanging.
-fn limited_context() -> Context {
+pub(crate) fn limited_context() -> Context {
     let mut context = Context::default();
     context
         .runtime_limits_mut()
         .set_loop_iteration_limit(LOOP_ITERATION_LIMIT);
     context
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) async fn eval_script_async(script: String, label: &'static str) -> Result<String> {
+    let join = tokio::task::spawn_blocking(move || eval_script(&script, label));
+    match tokio::time::timeout(EVAL_TIMEOUT, join).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(join_err)) => Err(Error::Cipher(format!(
+            "js evaluation thread failed: {join_err}"
+        ))),
+        Err(_elapsed) => Err(Error::Cipher(format!(
+            "js evaluation exceeded time limit ({label})"
+        ))),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn eval_script_async(script: String, label: &'static str) -> Result<String> {
+    eval_script(&script, label)
+}
+
+pub(crate) fn eval_script(script: &str, label: &str) -> Result<String> {
+    eval_script_qjs(script, label)
+}
+
+fn eval_script_qjs(script: &str, label: &str) -> Result<String> {
+    let runtime = rquickjs::Runtime::new()
+        .map_err(|e| Error::Cipher(format!("failed to create quickjs runtime: {e}")))?;
+    // Bound memory/stack a bit; the solver runs trusted-ish vendored code but
+    // also executes preprocessed player JS.
+    runtime.set_memory_limit(256 * 1024 * 1024);
+    runtime.set_max_stack_size(2 * 1024 * 1024);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let start = std::time::Instant::now();
+        let limit = EVAL_TIMEOUT;
+        runtime.set_interrupt_handler(Some(Box::new(move || start.elapsed() > limit)));
+    }
+    let context = rquickjs::Context::full(&runtime)
+        .map_err(|e| Error::Cipher(format!("failed to create quickjs context: {e}")))?;
+
+    context.with(|ctx| {
+        let value: rquickjs::Value = ctx
+            .eval(script.as_bytes())
+            .map_err(|e| Error::Cipher(format!("failed to evaluate {label}: {e}")))?;
+        if value.is_undefined() || value.is_null() {
+            return Err(Error::Cipher(format!("{label} returned no value")));
+        }
+        let s: rquickjs::String = value
+            .as_string()
+            .ok_or_else(|| Error::Cipher(format!("{label} result is not a string")))?
+            .clone();
+        s.to_string()
+            .map_err(|e| Error::Cipher(format!("{label} result is not a valid string: {e}")))
+    })
 }
 
 /// A compiled JS function (source + name) executed in a fresh boa context per call.
@@ -166,5 +221,19 @@ mod tests {
         let src = r#"function decode(a){a=a.split("");a.reverse();return a.join("")}"#;
         let f = JsFunction::compile(src, "decode").unwrap();
         assert_eq!(f.call_str_async("abc").await.unwrap(), "cba");
+    }
+
+    #[test]
+    fn eval_script_runs_in_quickjs() {
+        let out = eval_script("'hello' + ' ' + 'qjs'", "qjs smoke").unwrap();
+        assert_eq!(out, "hello qjs");
+    }
+
+    #[tokio::test]
+    async fn eval_script_async_runs_in_quickjs() {
+        let out = eval_script_async("JSON.stringify({ok:true,n:1+2})".to_string(), "qjs async")
+            .await
+            .unwrap();
+        assert_eq!(out, "{\"ok\":true,\"n\":3}");
     }
 }

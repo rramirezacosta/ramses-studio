@@ -72,16 +72,25 @@ pub(crate) enum ClientKind {
     Web,
     /// Android mobile app client.
     Android,
-    /// Android XR (Oculus Quest) client. Unlike the plain Android client, its
-    /// `videoplayback` URLs are not Proof-of-Origin-gated, so full-length ranged
-    /// downloads succeed without a PO token. Requires a `visitorData` token in
-    /// the request context, or it answers `LOGIN_REQUIRED`.
+    /// Android XR (Oculus Quest) client. Historically its `videoplayback` URLs
+    /// were not Proof-of-Origin-gated, but YouTube now commonly answers it with
+    /// `LOGIN_REQUIRED` ("Sign in to confirm you're not a bot"). Kept as a
+    /// fallback only.
     AndroidVr,
+    /// Apple visionOS client. Its `videoplayback` URLs are not
+    /// Proof-of-Origin-gated and serve bounded ranges past the first MiB without
+    /// a PO token, so it is the primary client for full-length downloads.
+    VisionOs,
     /// iOS mobile app client.
     Ios,
+    /// Samsung TV (TVHTML5) client. It often returns ciphered formats for
+    /// videos other clients refuse (e.g. made-for-kids). Requires signature
+    /// deciphering.
+    TvSamsung,
     /// Living-room TV (Cobalt) client. The previous embedded TV identity
     /// (`TVHTML5_SIMPLY_EMBEDDED_PLAYER`) was retired by YouTube and now only
     /// answers "YouTube is no longer supported in this application or device".
+    /// This identity currently mostly answers "The page needs to be reloaded".
     Tv,
 }
 
@@ -143,6 +152,19 @@ impl ClientKind {
                     "osVersion": "12",
                 }),
             },
+            ClientKind::VisionOs => ClientParams {
+                client_name: "VISIONOS",
+                client_name_id: 101,
+                client_version: "1.02",
+                user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) \
+                             AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+                extras: serde_json::json!({
+                    "deviceMake": "Apple",
+                    "deviceModel": "RealityDevice17,1",
+                    "osName": "visionOS",
+                    "osVersion": "26.5.23O471",
+                }),
+            },
             ClientKind::Ios => ClientParams {
                 client_name: "IOS",
                 client_name_id: 5,
@@ -154,6 +176,19 @@ impl ClientKind {
                     "deviceModel": "iPhone16,2",
                     "osName": "iPhone",
                     "osVersion": "18.3.2.22D82",
+                }),
+            },
+            ClientKind::TvSamsung => ClientParams {
+                client_name: "TVHTML5",
+                client_name_id: 7,
+                client_version: "5.20260707",
+                user_agent: "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) \
+                             AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1",
+                extras: serde_json::json!({
+                    "deviceMake": "Samsung",
+                    "deviceModel": "UKS9800",
+                    "osName": "Tizen",
+                    "osVersion": "2.4.0",
                 }),
             },
             ClientKind::Tv => ClientParams {
@@ -461,8 +496,10 @@ impl PlayabilityStatus {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct VideoDetails {
     /// The 11-character video id.
+    #[serde(default)]
     pub video_id: String,
     /// Video title.
+    #[serde(default)]
     pub title: String,
     /// Duration in whole seconds, as a string.
     #[serde(default)]
@@ -593,6 +630,16 @@ mod tests {
             .join("tests/fixtures/innertube")
             .join(name);
         std::fs::read_to_string(p).expect("fixture present")
+    }
+
+    #[test]
+    fn video_details_allows_missing_title() {
+        let v: VideoDetails = serde_json::from_value(serde_json::json!({
+            "videoId": "abc12345678"
+        }))
+        .unwrap();
+        assert_eq!(v.video_id, "abc12345678");
+        assert_eq!(v.title, "");
     }
 
     #[tokio::test]

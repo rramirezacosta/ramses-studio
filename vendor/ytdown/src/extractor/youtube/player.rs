@@ -15,81 +15,320 @@ use std::sync::OnceLock;
 /// Solved cipher functions for one player version.
 #[derive(Debug)]
 pub(crate) struct SolvedPlayer {
-    sig: crate::jsi::JsFunction,
-    nsig: Option<crate::jsi::JsFunction>,
+    inner: SolvedInner,
     /// The `signatureTimestamp` scraped from the player JS, threaded into the
     /// player request so ciphered (TV-embedded) formats are returned valid.
     sts: Option<u64>,
 }
 
+#[derive(Debug)]
+enum SolvedInner {
+    /// Legacy regex-extracted functions.
+    Legacy {
+        sig: crate::jsi::JsFunction,
+        nsig: Option<crate::jsi::JsFunction>,
+    },
+    /// yt-dlp ejs solver preprocessed player code. The code, when executed as
+    /// `(function(_result){ <code> })(_result)`, sets `_result.sig` and
+    /// `_result.n` to solver functions (or null).
+    Ejs { preprocessed: String },
+}
+
 /// Stateless extractor of cipher functions from player JavaScript.
 pub(crate) struct PlayerSolver;
 
+const MERIYAH_JS: &str = include_str!("meriyah.umd.min.js");
+const ASTRING_JS: &str = include_str!("astring.min.js");
+const SOLVER_CORE_JS: &str = include_str!("yt.solver.core.js");
+
 impl PlayerSolver {
-    /// Extract the `sig` and (optional) `nsig` function sources from player JS and
-    /// compile them.
+    /// Extract/prepare solvers from player JS.
     ///
-    /// Returns [`Error::Cipher`] if the signature function cannot be located or
-    /// fails to compile. A missing `nsig` is tolerated (older players, or when the
-    /// pattern shifts) — only stream URLs that actually carry an `n` parameter will
-    /// then fail.
-    pub fn from_js(player_js: &str) -> crate::Result<SolvedPlayer> {
-        let sig_src = extract_sig_source(player_js)
-            .ok_or_else(|| Error::Cipher("could not locate signature function".into()))?;
-        let sig = crate::jsi::JsFunction::compile(&sig_src, "sig")?;
-
-        let nsig = match extract_nsig_source(player_js) {
-            Some(src) => Some(crate::jsi::JsFunction::compile(&src, "nsig")?),
-            None => None,
-        };
-
+    /// Tries the legacy regex extractor first. If it cannot locate the signature
+    /// function (common on modern players), falls back to the yt-dlp ejs solver
+    /// bundle which parses the player JS with meriyah and extracts solvers.
+    pub async fn from_js(player_js: &str) -> crate::Result<SolvedPlayer> {
         let sts = extract_signature_timestamp(player_js);
 
-        Ok(SolvedPlayer { sig, nsig, sts })
+        // Legacy path: fast regex extraction (works for older/simple players and tests).
+        if let Some(sig_src) = extract_sig_source(player_js) {
+            let sig = crate::jsi::JsFunction::compile(&sig_src, "sig")?;
+            let nsig = match extract_nsig_source(player_js) {
+                Some(src) => Some(crate::jsi::JsFunction::compile(&src, "nsig")?),
+                None => None,
+            };
+            return Ok(SolvedPlayer {
+                inner: SolvedInner::Legacy { sig, nsig },
+                sts,
+            });
+        }
+
+        // Fallback: yt-dlp ejs solver bundle.
+        let preprocessed = preprocess_player_with_ejs(player_js).await?;
+        Ok(SolvedPlayer {
+            inner: SolvedInner::Ejs { preprocessed },
+            sts,
+        })
     }
 }
 
 impl SolvedPlayer {
     /// Solve a `signature`/`s` value.
-    ///
-    /// The CPU-bound JS evaluation runs on a blocking thread under a timeout (see
-    /// [`crate::jsi::JsFunction::call_str_async`]) so it never blocks the async
-    /// executor and cannot hang indefinitely on hostile player JS.
     pub async fn solve_sig(&self, s: &str) -> crate::Result<String> {
-        self.sig.call_str_async(s).await
+        match &self.inner {
+            SolvedInner::Legacy { sig, .. } => sig.call_str_async(s).await,
+            SolvedInner::Ejs { preprocessed } => solve_ejs_challenge(preprocessed, "sig", s).await,
+        }
     }
 
     /// Solve an `n` (throttling) parameter value.
-    ///
-    /// Returns [`Error::Cipher`] if the player carried no recognizable `nsig`
-    /// function. Runs off the async executor under a timeout, like [`solve_sig`].
     pub async fn solve_n(&self, n: &str) -> crate::Result<String> {
-        match &self.nsig {
-            Some(f) => {
-                let out = f.call_str_async(n).await?;
-                // Real nsig functions reference surrounding globals and include
-                // `typeof X==="undefined"` early-return guards; executed
-                // standalone (without those globals) they can silently return
-                // their input unchanged. A passthrough is therefore a strong
-                // signal the extracted function did not actually transform `n`,
-                // which yields throttled/expiring stream URLs downstream.
-                if out == n {
-                    tracing::warn!(
-                        n = %n,
-                        "nsig solve returned its input unchanged; the n parameter \
-                         may be un-transformed (player nsig extraction degraded)"
-                    );
-                }
-                Ok(out)
-            }
-            None => Err(Error::Cipher("no nsig function in player".into())),
+        let out = match &self.inner {
+            SolvedInner::Legacy { nsig, .. } => match nsig {
+                Some(f) => f.call_str_async(n).await?,
+                None => return Err(Error::Cipher("no nsig function in player".into())),
+            },
+            SolvedInner::Ejs { preprocessed } => solve_ejs_challenge(preprocessed, "n", n).await?,
+        };
+        if out == n {
+            tracing::warn!(
+                n = %n,
+                "nsig solve returned its input unchanged; the n parameter \
+                 may be un-transformed (player nsig extraction degraded)"
+            );
         }
+        Ok(out)
     }
 
     /// The `signatureTimestamp` scraped from the player JS, if present.
     pub fn signature_timestamp(&self) -> Option<u64> {
         self.sts
     }
+}
+
+/// Defensive stubs prepended before executing ejs-solver-generated code.
+/// The preprocessed player can include top-level player runtime code whose side
+/// effects expect browser/YouTube globals; missing methods would crash execution
+/// before solver functions are returned.
+const EJS_RUNTIME_STUBS: &str = r#"
+(function(){
+  function _noop(){ return undefined; }
+  function _def(name){
+    try {
+      if (typeof Object.prototype[name] !== 'function') {
+        Object.defineProperty(Object.prototype, name, { value: _noop, writable: true, configurable: true, enumerable: false });
+      }
+    } catch(_e) {}
+  }
+  var names = ['addOnDisposeCallback','dispose','isDisposed','listen','unlisten','removeEventListener','addEventListener'];
+  for (var i=0;i<names.length;i++) _def(names[i]);
+  if (typeof globalThis.window === 'undefined') globalThis.window = globalThis;
+  if (typeof globalThis.self === 'undefined') globalThis.self = globalThis;
+})();
+"#;
+
+/// Preprocess a YouTube player JS using the yt-dlp ejs solver bundle.
+/// Returns the preprocessed player code (a JS program that populates
+/// `_result.n` and `_result.sig` when executed).
+async fn preprocess_player_with_ejs(player_js: &str) -> crate::Result<String> {
+    let input = serde_json::json!({
+        "type": "player",
+        "player": player_js,
+        "requests": [],
+        "output_preprocessed": true,
+    });
+    let input_json = serde_json::to_string(&input)
+        .map_err(|e| Error::Cipher(format!("failed to encode solver input: {e}")))?;
+    let script = format!(
+        "var define = undefined;\n\
+         try {{ if (typeof exports !== 'undefined') exports = undefined; }} catch(_e) {{}}\n\
+         try {{ if (typeof module !== 'undefined') module = undefined; }} catch(_e) {{}}\n\
+         {stubs}\n\
+         {meriyah}\n{astring}\n\
+         var meriyah = globalThis.meriyah || (typeof meriyah !== 'undefined' ? meriyah : undefined);\n\
+         var astring = globalThis.astring || (typeof astring !== 'undefined' ? astring : undefined);\n\
+         {core}\n\
+         var input = {input_json};\n\
+         var preprocessed = (typeof jsc.preprocessPlayer === 'function')\n\
+           ? jsc.preprocessPlayer(input.player)\n\
+           : (function(){{ var r=jsc(input); return r.preprocessed_player; }})();\n\
+         var __out = JSON.stringify({{type:'result', preprocessed_player: preprocessed}});\n\
+         if (typeof console !== 'undefined' && console.log) console.log(__out);\n\
+         __out;\n",
+        stubs = EJS_RUNTIME_STUBS,
+        meriyah = MERIYAH_JS,
+        astring = ASTRING_JS,
+        core = SOLVER_CORE_JS,
+    );
+
+    // Prefer an external JS runtime (fast, matches yt-dlp). Fall back to the
+    // in-process Boa engine.
+    let out = match run_js_external(&script).await {
+        Ok(out) => out,
+        Err(ext_err) => {
+            tracing::debug!(error = %ext_err, "external JS runtime unavailable, falling back to boa");
+            crate::jsi::eval_script_async(script, "ejs solver preprocess").await?
+        }
+    };
+
+    let value: serde_json::Value = serde_json::from_str(out.trim())
+        .map_err(|e| Error::Cipher(format!("solver returned invalid JSON: {e}: {out}")))?;
+    if value.get("type").and_then(|v| v.as_str()) != Some("result") {
+        let err = value
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown solver error");
+        return Err(Error::Cipher(format!("ejs solver preprocess failed: {err}")));
+    }
+    let preprocessed = value
+        .get("preprocessed_player")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| Error::Cipher("ejs solver did not return preprocessed_player".into()))?;
+    Ok(preprocessed.to_string())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn run_js_external(script: &str) -> crate::Result<String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let script = script.to_string();
+    tokio::task::spawn_blocking(move || {
+        let candidates: &[(&str, &[&str])] = &[
+            ("node", &["--input-type=commonjs", "-"]),
+            ("bun", &["run", "-"]),
+            ("deno", &["eval", "-"]),
+        ];
+        let mut last_err = None;
+        for (cmd, args) in candidates {
+            let mut child = match Command::new(cmd)
+                .args(*args)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+            {
+                Ok(c) => c,
+                Err(e) => {
+                    last_err = Some(format!("{cmd}: {e}"));
+                    continue;
+                }
+            };
+            if let Some(mut stdin) = child.stdin.take() {
+                if let Err(e) = stdin.write_all(script.as_bytes()) {
+                    last_err = Some(format!("{cmd} stdin: {e}"));
+                    continue;
+                }
+            }
+            let output = match child.wait_with_output() {
+                Ok(o) => o,
+                Err(e) => {
+                    last_err = Some(format!("{cmd} wait: {e}"));
+                    continue;
+                }
+            };
+            if output.status.success() {
+                let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !stdout.is_empty() {
+                    // Take the last line (script may print logs)
+                    let last_line = stdout.lines().last().unwrap_or(&stdout).to_string();
+                    return Ok(last_line);
+                }
+            }
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            last_err = Some(format!("{cmd} failed: {stderr}"));
+        }
+        Err(Error::Cipher(format!(
+            "no external JS runtime available: {}",
+            last_err.unwrap_or_else(|| "none found".into())
+        )))
+    })
+    .await
+    .map_err(|e| Error::Cipher(format!("external JS runtime task failed: {e}")))?
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn run_js_external(_script: &str) -> crate::Result<String> {
+    Err(Error::Cipher("no external JS runtime on wasm".into()))
+}
+
+async fn solve_ejs_challenge(preprocessed: &str, kind: &str, challenge: &str) -> crate::Result<String> {
+    let preprocessed = preprocessed.to_string();
+    let kind = kind.to_string();
+    let challenge = challenge.to_string();
+    let script = build_ejs_solve_script(&preprocessed, &kind, &challenge)?;
+    let out = match run_js_external(&script).await {
+        Ok(out) => out,
+        Err(_) => crate::jsi::eval_script_async(script, "ejs solver").await?,
+    };
+    let value: serde_json::Value = serde_json::from_str(&out)
+        .map_err(|e| Error::Cipher(format!("solver returned invalid JSON: {e}: {out}")))?;
+    let responses = value
+        .get("responses")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| Error::Cipher("solver response missing responses".into()))?;
+    let resp = responses
+        .first()
+        .ok_or_else(|| Error::Cipher("solver returned no responses".into()))?;
+    if resp.get("type").and_then(|v| v.as_str()) == Some("error") {
+        let err = resp
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown solver error");
+        return Err(Error::Cipher(format!("ejs solver {kind} failed: {err}")));
+    }
+    let data = resp
+        .get("data")
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| Error::Cipher("solver response missing data".into()))?;
+    let result = data
+        .get(&challenge)
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| Error::Cipher(format!("solver did not return {kind} result for challenge")))?;
+    Ok(result.to_string())
+}
+
+fn build_ejs_solve_script(preprocessed: &str, kind: &str, challenge: &str) -> crate::Result<String> {
+    let input = serde_json::json!({
+        "type": "preprocessed",
+        "preprocessed_player": preprocessed,
+        "requests": [{ "type": kind, "challenges": [challenge] }],
+    });
+    let input_json = serde_json::to_string(&input)
+        .map_err(|e| Error::Cipher(format!("failed to encode solver input: {e}")))?;
+    // The solver bundle is needed only for preprocess; for preprocessed input we
+    // can run the minimal logic. To avoid reloading meriyah/astring for the solve step, we
+    // inline a tiny runner that mirrors getFromPrepared+main.
+    let script = format!(
+        "{stubs}\n\
+         var input = {input_json};\n\
+         function getFromPrepared(code){{\n\
+           var resultObj={{n:null,sig:null}};\n\
+           try {{ Function('_result', code)(resultObj); }} catch(e) {{\n\
+             // Player runtime side effects may throw after/before solver setup.\n\
+             // Keep any solvers that were already attached.\n\
+             if (!resultObj.n && !resultObj.sig) throw e;\n\
+           }}\n\
+           return resultObj;\n\
+         }}\n\
+         var solvers = getFromPrepared(input.preprocessed_player);\n\
+         var responses = input.requests.map(function(req){{\n\
+           var solver = solvers[req.type];\n\
+           if (!solver) return {{type:'error', error:'Failed to extract ' + req.type + ' function'}};\n\
+           try {{\n\
+             var data = {{}};\n\
+             req.challenges.forEach(function(ch){{ data[ch] = solver(ch); }});\n\
+             return {{type:'result', data:data}};\n\
+           }} catch(e) {{\n\
+             return {{type:'error', error: String(e)}};\n\
+           }}\n\
+         }});\n\
+         var __out = JSON.stringify({{type:'result', responses:responses}});\n\
+         if (typeof console !== 'undefined' && console.log) console.log(__out);\n\
+         __out;\n",
+        stubs = EJS_RUNTIME_STUBS,
+    );
+    Ok(script)
 }
 
 /// Scrape the `signatureTimestamp` (sts) value from the player JS.
@@ -560,13 +799,13 @@ mod tests {
 
     #[tokio::test]
     async fn extracts_and_solves_sig_from_synthetic_player() {
-        let player = PlayerSolver::from_js(SYNTHETIC).unwrap();
+        let player = PlayerSolver::from_js(SYNTHETIC).await.unwrap();
         assert_eq!(player.solve_sig("0123456789").await.unwrap(), "67543210");
     }
 
     #[tokio::test]
     async fn extracts_and_solves_nsig() {
-        let player = PlayerSolver::from_js(SYNTHETIC).unwrap();
+        let player = PlayerSolver::from_js(SYNTHETIC).await.unwrap();
         assert_eq!(player.solve_n("abcdef").await.unwrap(), "kjihgf");
     }
 
@@ -609,12 +848,14 @@ mod tests {
         )
         .unwrap();
         let player = SolvedPlayer {
-            sig: crate::jsi::JsFunction::compile(
-                r#"function sig(a){return a.split("").join("")}"#,
-                "sig",
-            )
-            .unwrap(),
-            nsig: Some(guarded),
+            inner: SolvedInner::Legacy {
+                sig: crate::jsi::JsFunction::compile(
+                    r#"function sig(a){return a.split("").join("")}"#,
+                    "sig",
+                )
+                .unwrap(),
+                nsig: Some(guarded),
+            },
             sts: None,
         };
 
@@ -656,9 +897,9 @@ mod tests {
         assert!(src.contains("function sig("), "wrapped as sig: {src}");
     }
 
-    #[test]
-    fn unparseable_player_yields_cipher_error() {
-        let err = PlayerSolver::from_js("var x = 1;").unwrap_err();
+    #[tokio::test]
+    async fn unparseable_player_yields_cipher_error() {
+        let err = PlayerSolver::from_js("var x = 1;").await.unwrap_err();
         assert!(matches!(err, crate::Error::Cipher(_)));
     }
 
@@ -671,8 +912,10 @@ mod tests {
         )
         .unwrap();
         let player = SolvedPlayer {
-            sig: reverse,
-            nsig: None,
+            inner: SolvedInner::Legacy {
+                sig: reverse,
+                nsig: None,
+            },
             sts: None,
         };
         let raw = raw_with_cipher("s=ABC&sp=sig&url=https%3A%2F%2Fr.test%2Fv");
@@ -688,8 +931,10 @@ mod tests {
         )
         .unwrap();
         let player = SolvedPlayer {
-            sig: reverse,
-            nsig: None,
+            inner: SolvedInner::Legacy {
+                sig: reverse,
+                nsig: None,
+            },
             sts: None,
         };
         let raw = raw_with_cipher("s=ABC&url=https%3A%2F%2Fr.test%2Fv");
@@ -699,7 +944,7 @@ mod tests {
 
     #[tokio::test]
     async fn direct_url_with_n_param_is_transformed() {
-        let player = PlayerSolver::from_js(SYNTHETIC).unwrap();
+        let player = PlayerSolver::from_js(SYNTHETIC).await.unwrap();
         let mut raw = raw_with_cipher("");
         raw.signature_cipher = None;
         raw.url = Some("https://r.test/v?id=1&n=abcdef".into());
@@ -709,13 +954,14 @@ mod tests {
 
     #[tokio::test]
     async fn direct_url_without_cipher_passes_through() {
-        let player = PlayerSolver::from_js(SYNTHETIC).unwrap();
+        let player = PlayerSolver::from_js(SYNTHETIC).await.unwrap();
         let mut raw = raw_with_cipher("");
         raw.signature_cipher = None;
         raw.url = Some("https://r.test/v?id=1".into());
         let url = decipher_url(&raw, &player).await.unwrap();
         assert_eq!(url, "https://r.test/v?id=1");
     }
+
 
     #[tokio::test]
     async fn fetch_player_js_discovers_version_and_downloads_base_js() {
