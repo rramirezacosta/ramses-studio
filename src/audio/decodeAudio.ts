@@ -15,26 +15,59 @@ export interface DecodedAudio {
   channels: Float32Array[]
 }
 
+const TARGET_SAMPLE_RATE = 44_100
+
 let fallbackContext: AudioContext | undefined
 
+function getOfflineAudioContextClass(): typeof OfflineAudioContext | undefined {
+  return (
+    window.OfflineAudioContext ??
+    (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext
+  )
+}
+
+async function resampleToTargetRate(
+  audioBuffer: AudioBuffer,
+  OfflineContextClass: typeof OfflineAudioContext | undefined,
+): Promise<AudioBuffer> {
+  if (audioBuffer.sampleRate === TARGET_SAMPLE_RATE || !OfflineContextClass) return audioBuffer
+  const length = Math.max(1, Math.ceil(audioBuffer.duration * TARGET_SAMPLE_RATE))
+  const offline = new OfflineContextClass(audioBuffer.numberOfChannels, length, TARGET_SAMPLE_RATE)
+  const source = offline.createBufferSource()
+  source.buffer = audioBuffer
+  source.connect(offline.destination)
+  source.start(0)
+  return offline.startRendering()
+}
+
 /** Decode on the main thread when workers cannot provide OfflineAudioContext. */
-function decodeOnMainThread(buffer: ArrayBuffer): Promise<DecodedAudio> {
-  const ContextClass =
-    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!ContextClass) return Promise.reject(new Error('Audio decoding is not supported in this webview.'))
-  fallbackContext ??= new ContextClass()
-  return fallbackContext.decodeAudioData(buffer).then((audioBuffer) => {
-    const channels: Float32Array[] = []
-    for (let index = 0; index < audioBuffer.numberOfChannels; index += 1) {
-      channels.push(audioBuffer.getChannelData(index).slice())
-    }
-    return {
-      sampleRate: audioBuffer.sampleRate,
-      numberOfChannels: audioBuffer.numberOfChannels,
-      duration: audioBuffer.duration,
-      channels,
-    }
-  })
+async function decodeOnMainThread(buffer: ArrayBuffer): Promise<DecodedAudio> {
+  const OfflineContextClass = getOfflineAudioContextClass()
+  let audioBuffer: AudioBuffer
+  if (OfflineContextClass) {
+    // Use an OfflineAudioContext pinned to 44.1 kHz so decoding never inherits a
+    // 48 kHz OS output device (common on Windows) and doesn't open audio hardware.
+    const context = new OfflineContextClass(2, 1, TARGET_SAMPLE_RATE)
+    audioBuffer = await context.decodeAudioData(buffer)
+  } else {
+    const ContextClass =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!ContextClass) throw new Error('Audio decoding is not supported in this webview.')
+    fallbackContext ??= new ContextClass({ sampleRate: TARGET_SAMPLE_RATE })
+    audioBuffer = await fallbackContext.decodeAudioData(buffer)
+  }
+
+  const normalized = await resampleToTargetRate(audioBuffer, OfflineContextClass)
+  const channels: Float32Array[] = []
+  for (let index = 0; index < normalized.numberOfChannels; index += 1) {
+    channels.push(normalized.getChannelData(index).slice())
+  }
+  return {
+    sampleRate: normalized.sampleRate,
+    numberOfChannels: normalized.numberOfChannels,
+    duration: normalized.duration,
+    channels,
+  }
 }
 
 export function decodeAudioInWorker(arrayBuffer: ArrayBuffer): Promise<DecodedAudio> {
