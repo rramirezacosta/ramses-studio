@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ramses Studio — Split any song. Practice every note.</title>
+    <title>Privacy Policy — Ramses Studio</title>
     <meta
       name="description"
-      content="Ramses Studio imports WAV, FLAC, or MP3 recordings and uses local AI model to split them into drums, bass, other, vocals, guitar, and piano stems in a DAW-style practice timeline."
+      content="Privacy Policy for Ramses Studio: local-first audio storage, optional Google Drive sync, and the network requests the desktop app makes."
     />
-    <meta property="og:title" content="Ramses Studio" />
+    <meta property="og:title" content="Privacy Policy — Ramses Studio" />
     <meta
       property="og:description"
       content="Six-stem separation, completely offline, in a DAW-style practice timeline."
@@ -747,8 +747,8 @@
   <body>
     <div class="aurora" aria-hidden="true"></div>
     <nav>
-      <a class="brand" href="/">
-        <img src="assets/app_512.png" alt="" href="/" />
+      <a class="brand" href="index.html">
+        <img src="assets/app_512.png" alt="" />
         Ramses&thinsp;<em>Studio</em>
       </a>
       <div class="nav-links">
@@ -826,6 +826,13 @@
         </h2>
         <ul style="margin-left: 1.25rem; color: var(--muted)">
           <li>
+            <b style="color: var(--text)">AI model download (one-time)</b> — on
+            first use (after your confirmation), the app downloads the
+            <code>htdemucs_6s.onnx</code> separation model (~258 MB) from
+            Hugging Face, verifies its SHA-256 checksum, and caches it locally
+            for offline use.
+          </li>
+          <li>
             <b style="color: var(--text)">YouTube imports</b> — when you import
             from a YouTube URL, the app downloads the audio from YouTube using
             a built-in extractor. This is a direct request from your machine to YouTube.
@@ -898,6 +905,5 @@
         <a href="privacy.html">privacy</a> · <a href="terms.html">terms</a>
       </div>
     </footer>
-    <script></script>
   </body>
 </html>
