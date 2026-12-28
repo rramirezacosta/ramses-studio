@@ -36,6 +36,45 @@ const SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
 /// How long a sign-in attempt may wait for the loopback callback. Clicking
 /// Connect again cancels the stale attempt before starting a new one.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(180);
+const MAX_DRIVE_TRANSFER_BYTES: usize = 512 * 1024 * 1024;
+
+fn validate_file_id(file_id: &str) -> Result<&str, String> {
+    if !file_id.is_empty()
+        && file_id.len() <= 256
+        && file_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        Ok(file_id)
+    } else {
+        Err("Invalid file id.".into())
+    }
+}
+
+fn validate_google_upload_location(location: &str) -> Result<String, String> {
+    let parsed = Url::parse(location).map_err(|_| "Invalid upload session URL.".to_string())?;
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    if parsed.scheme() != "https" || !(host == "googleapis.com" || host.ends_with(".googleapis.com")) {
+        return Err("Google Drive returned an untrusted upload session URL.".into());
+    }
+    Ok(parsed.into())
+}
+
+fn http_client() -> Result<&'static Client, String> {
+    static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+    let client = CLIENT.get_or_init(|| {
+        Client::builder()
+            .connect_timeout(Duration::from_secs(15))
+            .build()
+            .map_err(|error| error.to_string())
+    });
+    client.as_ref().map_err(|error| error.clone())
+}
+
+fn refresh_lock() -> &'static tokio::sync::Mutex<()> {
+    static REFRESH: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    REFRESH.get_or_init(|| tokio::sync::Mutex::new(()))
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -246,12 +285,10 @@ async fn token_request(params: Vec<(&str, String)>) -> Result<TokenResponse, Str
         }
         form.finish()
     };
-    let client = Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|error| error.to_string())?;
+    let client = http_client()?;
     let response = client
         .post(TOKEN_ENDPOINT)
+        .timeout(Duration::from_secs(30))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -285,6 +322,20 @@ async fn token_request(params: Vec<(&str, String)>) -> Result<TokenResponse, Str
 
 /// Valid (refreshed if needed) access token for Drive API calls.
 async fn access_token(app: &AppHandle) -> Result<String, String> {
+    // Ensure persisted credentials are loaded even if `drive_status` has not been called yet.
+    let _ = load_auth(app)?;
+    let now = now_ms();
+    {
+        let slot = auth_slot().lock().map_err(|error| error.to_string())?;
+        let auth = slot.as_ref().ok_or("Google Drive is not connected.")?;
+        if let (Some(token), Some(expires_at)) = (&auth.access_token, auth.expires_at) {
+            if now < expires_at.saturating_sub(60_000) {
+                return Ok(token.clone());
+            }
+        }
+    }
+    // Serialize refreshes across concurrent Drive calls so they don't stampede or clobber disk.
+    let _guard = refresh_lock().lock().await;
     let now = now_ms();
     let refresh_token = {
         let slot = auth_slot().lock().map_err(|error| error.to_string())?;
@@ -298,13 +349,21 @@ async fn access_token(app: &AppHandle) -> Result<String, String> {
     };
     let tokens = token_request(vec![
         ("client_id", client_id()),
-        ("refresh_token", refresh_token),
+        ("refresh_token", refresh_token.clone()),
         ("grant_type", "refresh_token".to_string()),
     ])
     .await?;
     let updated = {
         let mut slot = auth_slot().lock().map_err(|error| error.to_string())?;
         let auth = slot.as_mut().ok_or("Google Drive is not connected.")?;
+        if auth.refresh_token != refresh_token {
+            return Err("Google account changed during token refresh.".into());
+        }
+        if let Some(rotated) = tokens.refresh_token {
+            if !rotated.is_empty() {
+                auth.refresh_token = rotated;
+            }
+        }
         auth.access_token = Some(tokens.access_token.clone());
         auth.expires_at = Some(now + tokens.expires_in.saturating_mul(1000));
         auth.clone()
@@ -323,13 +382,11 @@ async fn drive_request(
     body: Option<Vec<u8>>,
     timeout: Duration,
 ) -> Result<Response, String> {
-    let client = Client::builder()
-        .timeout(timeout)
-        .build()
-        .map_err(|error| error.to_string())?;
+    let client = http_client()?;
     for attempt in 0..2 {
         let mut request = client
             .request(method.clone(), &url)
+            .timeout(timeout)
             .bearer_auth(access_token(app).await?);
         for (name, value) in &headers {
             request = request.header(*name, value.clone());
@@ -415,11 +472,13 @@ async fn upload_file(
     bytes: Vec<u8>,
     file_id: Option<String>,
 ) -> Result<UploadResult, String> {
-    let endpoint = match &file_id {
-        Some(file_id) => format!("{UPLOAD_API}/files/{file_id}"),
-        None => format!("{UPLOAD_API}/files"),
-    };
-    let mut url = Url::parse(&endpoint).map_err(|error| error.to_string())?;
+    let mut url = Url::parse(&format!("{UPLOAD_API}/files")).map_err(|error| error.to_string())?;
+    if let Some(file_id) = &file_id {
+        let file_id = validate_file_id(file_id)?;
+        url.path_segments_mut()
+            .map_err(|_| "Invalid Drive upload endpoint.".to_string())?
+            .push(file_id);
+    }
     url.query_pairs_mut()
         .append_pair("uploadType", "resumable")
         .append_pair("fields", "id, modifiedTime");
@@ -460,8 +519,8 @@ async fn upload_file(
         .headers()
         .get(header::LOCATION)
         .and_then(|value| value.to_str().ok())
-        .map(str::to_string)
         .ok_or("Google Drive did not return an upload session.")?;
+    let location = validate_google_upload_location(location)?;
 
     let response = drive_request(
         app,
@@ -479,8 +538,11 @@ async fn upload_file(
 }
 
 async fn download_file(app: &AppHandle, file_id: &str) -> Result<Vec<u8>, String> {
-    let mut url =
-        Url::parse(&format!("{API}/files/{file_id}")).map_err(|error| error.to_string())?;
+    let file_id = validate_file_id(file_id)?;
+    let mut url = Url::parse(&format!("{API}/files")).map_err(|error| error.to_string())?;
+    url.path_segments_mut()
+        .map_err(|_| "Invalid Drive endpoint.".to_string())?
+        .push(file_id);
     url.query_pairs_mut().append_pair("alt", "media");
     let response = drive_request(
         app,
@@ -492,20 +554,33 @@ async fn download_file(app: &AppHandle, file_id: &str) -> Result<Vec<u8>, String
         Duration::from_secs(120),
     )
     .await?;
-    let response = ensure_ok(response, "download from Drive").await?;
-    Ok(response
-        .bytes()
-        .await
-        .map_err(|error| error.to_string())?
-        .to_vec())
+    let mut response = ensure_ok(response, "download from Drive").await?;
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_DRIVE_TRANSFER_BYTES as u64)
+    {
+        return Err("Drive file exceeds the maximum supported size.".into());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_DRIVE_TRANSFER_BYTES {
+            return Err("Drive file exceeds the maximum supported size.".into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 async fn delete_file(app: &AppHandle, file_id: &str) -> Result<(), String> {
-    let url = format!("{API}/files/{file_id}");
+    let file_id = validate_file_id(file_id)?;
+    let mut url = Url::parse(&format!("{API}/files")).map_err(|error| error.to_string())?;
+    url.path_segments_mut()
+        .map_err(|_| "Invalid Drive endpoint.".to_string())?
+        .push(file_id);
     let response = drive_request(
         app,
         Method::DELETE,
-        url,
+        url.to_string(),
         vec![],
         None,
         None,
@@ -682,6 +757,17 @@ async fn account_email(access_token: &str) -> Result<String, String> {
         .ok_or_else(|| "Google did not return an account email.".into())
 }
 
+struct ConnectGuard;
+
+impl Drop for ConnectGuard {
+    fn drop(&mut self) {
+        if let Ok(mut pending) = pending_cancel().lock() {
+            *pending = None;
+        }
+        CONNECTING.store(false, Ordering::SeqCst);
+    }
+}
+
 async fn connect(app: &AppHandle) -> Result<DriveStatus, String> {
     if let Some(auth) = load_auth(app)? {
         return Ok(status_of(Some(&auth)));
@@ -707,18 +793,13 @@ async fn connect(app: &AppHandle) -> Result<DriveStatus, String> {
     {
         return Err("A Google sign-in is already in progress.".into());
     }
+    let _guard = ConnectGuard;
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut pending = pending_cancel().lock().map_err(|error| error.to_string())?;
         *pending = Some(cancel.clone());
     }
-    let result = connect_inner(app, cancel).await;
-    CONNECTING.store(false, Ordering::SeqCst);
-    {
-        let mut pending = pending_cancel().lock().map_err(|error| error.to_string())?;
-        *pending = None;
-    }
-    result
+    connect_inner(app, cancel).await
 }
 
 async fn connect_inner(app: &AppHandle, cancel: Arc<AtomicBool>) -> Result<DriveStatus, String> {
@@ -802,6 +883,9 @@ async fn connect_inner(app: &AppHandle, cancel: Arc<AtomicBool>) -> Result<Drive
 }
 
 async fn disconnect(app: &AppHandle) -> Result<(), String> {
+    // Load persisted auth if the in-memory slot has not been populated yet so
+    // we still revoke the refresh token on Google's servers.
+    let _ = load_auth(app);
     let previous = {
         let mut slot = auth_slot().lock().map_err(|error| error.to_string())?;
         slot.take()
@@ -817,16 +901,15 @@ async fn disconnect(app: &AppHandle) -> Result<(), String> {
             form.append_pair("token", &auth.refresh_token);
             form.finish()
         };
-        let client = Client::builder()
-            .timeout(Duration::from_secs(10))
-            .build()
-            .map_err(|error| error.to_string())?;
-        let _ = client
-            .post(REVOKE_ENDPOINT)
-            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-            .body(body)
-            .send()
-            .await;
+        if let Ok(client) = http_client() {
+            let _ = client
+                .post(REVOKE_ENDPOINT)
+                .timeout(Duration::from_secs(10))
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(body)
+                .send()
+                .await;
+        }
     }
     Ok(())
 }
@@ -856,7 +939,8 @@ pub async fn drive_list(app: AppHandle) -> Result<Vec<DriveFileMeta>, String> {
 #[tauri::command]
 pub async fn drive_upload(app: AppHandle, request: IpcRequest<'_>) -> Result<UploadResult, String> {
     let bytes = match request.body() {
-        InvokeBody::Raw(bytes) => bytes.clone(),
+        InvokeBody::Raw(bytes) if bytes.len() <= MAX_DRIVE_TRANSFER_BYTES => bytes.clone(),
+        InvokeBody::Raw(_) => return Err("Upload exceeds the maximum supported size.".into()),
         _ => return Err("Invalid file data.".into()),
     };
     let name = header_string(&request, "x-name").ok_or("Invalid file name.")?;
@@ -868,14 +952,15 @@ pub async fn drive_upload(app: AppHandle, request: IpcRequest<'_>) -> Result<Upl
         return Err("Invalid file type.".into());
     }
     let file_id = header_string(&request, "x-file-id").filter(|value| !value.is_empty());
+    if let Some(id) = &file_id {
+        validate_file_id(id)?;
+    }
     upload_file(&app, name, mime_type, bytes, file_id).await
 }
 
 #[tauri::command]
 pub async fn drive_download(app: AppHandle, file_id: String) -> Result<IpcResponse, String> {
-    if file_id.trim().is_empty() {
-        return Err("Invalid file id.".into());
-    }
+    validate_file_id(&file_id)?;
     Ok(IpcResponse::new(
         download_file(&app, &file_id).await?,
     ))
@@ -883,9 +968,7 @@ pub async fn drive_download(app: AppHandle, file_id: String) -> Result<IpcRespon
 
 #[tauri::command]
 pub async fn drive_delete(app: AppHandle, file_id: String) -> Result<(), String> {
-    if file_id.trim().is_empty() {
-        return Err("Invalid file id.".into());
-    }
+    validate_file_id(&file_id)?;
     delete_file(&app, &file_id).await
 }
 
@@ -934,5 +1017,23 @@ mod tests {
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
         assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[test]
+    fn rejects_invalid_drive_file_ids() {
+        assert!(validate_file_id("1AbCdEf_0123-xyz").is_ok());
+        assert!(validate_file_id("").is_err());
+        assert!(validate_file_id("../about").is_err());
+        assert!(validate_file_id("abc?fields=user").is_err());
+        assert!(validate_file_id("abc/def").is_err());
+    }
+
+    #[test]
+    fn validates_google_upload_location_urls() {
+        assert!(
+            validate_google_upload_location("https://www.googleapis.com/upload/drive/v3/files?upload_id=abc").is_ok()
+        );
+        assert!(validate_google_upload_location("http://www.googleapis.com/upload").is_err());
+        assert!(validate_google_upload_location("https://evil.example.com/steal").is_err());
     }
 }
