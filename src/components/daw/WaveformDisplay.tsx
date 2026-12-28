@@ -14,10 +14,39 @@ interface Props {
   onClearRange: () => void
 }
 
+const DRAG_THRESHOLD_PX = 4
+const parsedColorCache = new Map<string, readonly [number, number, number]>()
+
+function parseRgb(color: string): readonly [number, number, number] {
+  const cached = parsedColorCache.get(color)
+  if (cached) return cached
+  const hex = color.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1]
+  if (hex) {
+    const rgb: readonly [number, number, number] =
+      hex.length === 3
+        ? [parseInt(hex[0]! + hex[0]!, 16), parseInt(hex[1]! + hex[1]!, 16), parseInt(hex[2]! + hex[2]!, 16)]
+        : [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)]
+    parsedColorCache.set(color, rgb)
+    return rgb
+  }
+  const tempCanvas = document.createElement('canvas')
+  tempCanvas.width = 1
+  tempCanvas.height = 1
+  const tempCtx = tempCanvas.getContext('2d')
+  if (!tempCtx) return [255, 255, 255]
+  tempCtx.fillStyle = color
+  tempCtx.fillRect(0, 0, 1, 1)
+  const [r = 255, g = 255, b = 255] = tempCtx.getImageData(0, 0, 1, 1).data
+  const rgb: readonly [number, number, number] = [r, g, b]
+  parsedColorCache.set(color, rgb)
+  return rgb
+}
+
 const Playhead = memo(function Playhead({ duration }: { duration: number }) {
   const currentTime = useCurrentTime()
   if (duration <= 0) return null
-  return <div className="waveform-playhead" style={{ left: `${(currentTime / duration) * 100}%` }} />
+  const clamped = Math.max(0, Math.min(currentTime, duration))
+  return <div className="waveform-playhead" style={{ left: `${(clamped / duration) * 100}%` }} />
 })
 
 export const WaveformDisplay = memo(function WaveformDisplay({
@@ -33,9 +62,13 @@ export const WaveformDisplay = memo(function WaveformDisplay({
   const t = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const dragStart = useRef<number>()
+  const dragStartX = useRef<number>(0)
+  const draggedBeyondThreshold = useRef(false)
+  const [draftRange, setDraftRange] = useState<[number, number]>()
   const [width, setWidth] = useState(0)
   const [peaks, setPeaks] = useState<PeakEntry[] | null>(null)
   const [redrawTick, setRedrawTick] = useState(0)
+  const displayedLoopRange = draftRange ?? loopRange
 
   // Redraw the waveform when the tab becomes visible again after a long period
   // of inactivity — Chromium may lose the canvas 2D context while hidden.
@@ -84,30 +117,24 @@ export const WaveformDisplay = memo(function WaveformDisplay({
     const pixelHeight = Math.max(1, Math.round(height * ratio))
     element.width = pixelWidth
     element.height = pixelHeight
-    const context = element.getContext('2d')!
+    const context = element.getContext('2d')
+    if (!context) return
     if (!peaks) {
       context.clearRect(0, 0, pixelWidth, pixelHeight)
       return
     }
     const center = pixelHeight / 2
 
-    // Compute loop range in CSS pixel coordinates for dimming
+    // Compute loop range in peak-column coordinates for dimming
     let loopLeft = -1,
       loopRight = -1
-    if (loopRange && duration > 0) {
-      loopLeft = (loopRange[0] / duration) * width
-      loopRight = (loopRange[1] / duration) * width
+    if (displayedLoopRange && duration > 0) {
+      loopLeft = (displayedLoopRange[0] / duration) * peaks.length
+      loopRight = (displayedLoopRange[1] / duration) * peaks.length
     }
     const hasLoop = loopLeft >= 0 && loopRight >= 0
 
-    // Parse the waveform color into RGB components
-    const tempCanvas = document.createElement('canvas')
-    tempCanvas.width = 1
-    tempCanvas.height = 1
-    const tempCtx = tempCanvas.getContext('2d')!
-    tempCtx.fillStyle = color
-    tempCtx.fillRect(0, 0, 1, 1)
-    const [r = 255, g = 255, b = 255] = tempCtx.getImageData(0, 0, 1, 1).data
+    const [r, g, b] = parseRgb(color)
 
     // Build ImageData buffer for the entire waveform in a single pass
     const imageData = context.createImageData(pixelWidth, pixelHeight)
@@ -155,37 +182,43 @@ export const WaveformDisplay = memo(function WaveformDisplay({
 
     // Single canvas call to render the entire waveform
     context.putImageData(imageData, 0, 0)
-  }, [buffer, color, width, peaks, loopRange, duration, redrawTick])
+  }, [buffer, color, width, peaks, displayedLoopRange, duration, redrawTick])
 
   const timeAt = (event: PointerEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
+    if (bounds.width <= 0 || duration <= 0) return 0
     return Math.max(0, Math.min(((event.clientX - bounds.left) / bounds.width) * duration, duration))
   }
 
   const loopStyle =
-    loopRange && duration > 0
-      ? { left: `${(loopRange[0] / duration) * 100}%`, width: `${((loopRange[1] - loopRange[0]) / duration) * 100}%` }
+    displayedLoopRange && duration > 0
+      ? {
+          left: `${(displayedLoopRange[0] / duration) * 100}%`,
+          width: `${((displayedLoopRange[1] - displayedLoopRange[0]) / duration) * 100}%`,
+        }
       : undefined
 
   const finishRangeSelection = (event: PointerEvent<HTMLDivElement>) => {
     if (dragStart.current === undefined) return
     const end = timeAt(event)
     const range: [number, number] = [Math.min(dragStart.current, end), Math.max(dragStart.current, end)]
+    const wasDrag = draggedBeyondThreshold.current
+    dragStart.current = undefined
+    draggedBeyondThreshold.current = false
+    setDraftRange(undefined)
+
     const seekOutsideRange = () => {
       if (loopRange && (end < loopRange[0] || end > loopRange[1])) onClearRange()
       onSeek(end)
     }
-    if (range[1] - range[0] < 0.05) {
-      seekOutsideRange()
-    } else if (range[1] - range[0] < 2) {
-      // Too short to be a useful loop; treat as a seek.
-      onRangeChange([0, 0])
+    if (!wasDrag || range[1] - range[0] < 2) {
+      // Click or drag shorter than the minimum 2s loop: treat as a seek without
+      // clearing an active loop unless the user clicked outside it.
       seekOutsideRange()
     } else {
       onRangeChange(range)
       onRangeCommit(range)
     }
-    dragStart.current = undefined
   }
 
   return (
@@ -199,12 +232,16 @@ export const WaveformDisplay = memo(function WaveformDisplay({
       onPointerDown={(event) => {
         if (event.button !== 0) return
         dragStart.current = timeAt(event)
+        dragStartX.current = event.clientX
+        draggedBeyondThreshold.current = false
         event.currentTarget.setPointerCapture(event.pointerId)
       }}
       onPointerMove={(event) => {
         if (dragStart.current === undefined) return
+        if (!draggedBeyondThreshold.current && Math.abs(event.clientX - dragStartX.current) < DRAG_THRESHOLD_PX) return
+        draggedBeyondThreshold.current = true
         const end = timeAt(event)
-        onRangeChange([Math.min(dragStart.current, end), Math.max(dragStart.current, end)])
+        setDraftRange([Math.min(dragStart.current, end), Math.max(dragStart.current, end)])
       }}
       onPointerUp={finishRangeSelection}
       onPointerCancel={finishRangeSelection}

@@ -19,8 +19,9 @@ interface Props {
 }
 
 const formatTime = (seconds: number) => {
-  const minutes = Math.floor(seconds / 60)
-  return `${minutes}:${Math.floor(seconds % 60)
+  const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+  const minutes = Math.floor(safe / 60)
+  return `${minutes}:${Math.floor(safe % 60)
     .toString()
     .padStart(2, '0')}`
 }
@@ -70,6 +71,7 @@ export const TransportBar = memo(function TransportBar(props: Props) {
           className={`icon-button loop-button ${props.looping ? 'active' : ''}`}
           onClick={props.onToggleLoop}
           disabled={!props.loopRange}
+          aria-pressed={props.looping}
           title={props.loopRange ? t('loopSelectedRange') : t('dragToLoop')}
           aria-label={t('loopSelectedRange')}
         >
@@ -92,6 +94,8 @@ export const TransportBar = memo(function TransportBar(props: Props) {
         step="0.01"
         value={currentTime}
         disabled={!hasSong}
+        aria-label={t('playPause')}
+        aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
         onChange={(event) => props.onSeek(Number(event.target.value))}
       />
       <label className="master-volume">
@@ -112,6 +116,8 @@ export const TransportBar = memo(function TransportBar(props: Props) {
           if (duration && !exporting) props.onToggleExportPopup()
         }}
         disabled={!duration || exporting}
+        aria-expanded={props.exportPopupOpen}
+        aria-haspopup="dialog"
         aria-label={t('exportMixAria')}
       >
         <Download size={14} /> {exporting ? t('exporting') : t('export')}

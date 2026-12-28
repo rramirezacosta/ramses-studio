@@ -4,6 +4,7 @@ import './platform'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { useSettingsStore, ensureSystemLanguageStored } from './store/useSettingsStore'
 import './styles/index.css'
 
@@ -21,7 +22,9 @@ void Promise.resolve(useSettingsStore.persist.rehydrate())
     if (root)
       root.render(
         <StrictMode>
-          <App />
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
         </StrictMode>,
       )
   })

@@ -37,6 +37,8 @@ export default function App() {
   // Lazy initializer: `new AudioEngine()` in a ref would construct on every render.
   const [engine] = useState(() => new AudioEngine())
   const t = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
   const appShellRef = useRef<HTMLDivElement>(null)
   const tracksRef = useRef<HTMLDivElement>(null)
   const dismissedConflictsRef = useRef(new Set<string>())
@@ -167,17 +169,26 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window.api?.getWindowButtonLayout !== 'function') return
-    window.api.getWindowButtonLayout().then((layout) => {
-      if (appShellRef.current) {
-        appShellRef.current.classList.toggle('buttons-left', layout.left.length > 0)
-      }
-    })
+    void window.api
+      .getWindowButtonLayout()
+      .then((layout) => {
+        if (appShellRef.current) {
+          appShellRef.current.classList.toggle('buttons-left', layout.left.length > 0)
+        }
+      })
+      .catch(() => undefined)
   }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem(THEME_STORAGE_KEY, theme)
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // Ignore storage failures in restricted webviews.
+    }
   }, [theme])
+
+  useEffect(() => () => engine.destroy(), [engine])
 
   useEffect(() => {
     // Library hydration works without the native bridge; imports/separation need it.
@@ -193,7 +204,7 @@ export default function App() {
       setRamWarning(true)
     }
     if (!window.api) {
-      setError(t('bridgeError'))
+      setError(tRef.current('bridgeError'))
       return
     }
     const RAM_MIN_BYTES = 7 * 1024 * 1024 * 1024
@@ -211,7 +222,7 @@ export default function App() {
       .finally(() => setRamChecked(true))
     const unsubscribe = window.api.onImportProgress(({ progress }) => {
       setImportProgress(progress)
-      setImportStage(t('separatingStems'))
+      setImportStage(tRef.current('separatingStems'))
     })
     const unsubscribeImportStage = window.api.onImportStage(setImportStage)
     const unsubscribeModelProgress = window.api.onModelDownloadProgress((percent) => {
@@ -221,26 +232,30 @@ export default function App() {
       unsubscribe()
       unsubscribeImportStage()
       unsubscribeModelProgress()
-      engine.destroy()
     }
-  }, [engine, hydrate, setImportProgress, setImportStage, t])
+  }, [hydrate, setImportProgress, setImportStage])
+
+  const isPlaying = useTransportStore((store) => store.isPlaying)
 
   useEffect(() => {
+    if (!isPlaying) {
+      setClockTime(engine.position)
+      return
+    }
     let frame = 0
-    let lastPlaying: boolean | null = null
     const update = () => {
       // The playhead and time readout subscribe to this external clock directly;
       // it never enters React or Zustand state.
       setClockTime(engine.position)
-      if (engine.isPlaying !== lastPlaying) {
-        lastPlaying = engine.isPlaying
-        setTransport({ isPlaying: engine.isPlaying })
+      if (!engine.isPlaying) {
+        setTransport({ isPlaying: false })
+        return
       }
       frame = requestAnimationFrame(update)
     }
     frame = requestAnimationFrame(update)
     return () => cancelAnimationFrame(frame)
-  }, [engine, setTransport])
+  }, [engine, isPlaying, setTransport])
 
   // Show the low-RAM warning once, before the startup model-consent prompt.
   useEffect(() => {

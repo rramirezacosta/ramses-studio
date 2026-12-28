@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AudioEngine } from '../audio/AudioEngine'
 import type { Translate } from '../i18n'
 import { loadPracticeState, savePracticeState } from '../store/practice'
@@ -38,13 +38,23 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
   const [downloading, setDownloading] = useState<{ name: string; percent: number }>()
   const [loopRange, setLoopRange] = useState<[number, number]>()
   const [looping, setLooping] = useState(false)
+  const loadSeqRef = useRef(0)
+
+  const unloadEngine = useCallback(() => {
+    if (typeof engine.unload === 'function') engine.unload()
+    else engine.stop()
+  }, [engine])
 
   const selectSong = useCallback(
     async (song: Song) => {
+      const seq = ++loadSeqRef.current
       setNotice(undefined)
-      engine.stop()
+      unloadEngine()
+      setActiveSong(undefined)
       setLoadingSong(song.name)
       setTracks([])
+      setLoopRange(undefined)
+      setLooping(false)
       setClockTime(0)
       setTransport({ duration: 0, isPlaying: false })
       setError(undefined)
@@ -54,9 +64,10 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
           // On-demand download: the song only exists on Drive until now.
           if (!useSyncStore.getState().connected) throw new Error(t('driveSongOffline'))
           setDownloading({ name: song.name, percent: 0 })
-          await useSyncStore
-            .getState()
-            .downloadSong(song.name, (percent) => setDownloading({ name: song.name, percent }))
+          await useSyncStore.getState().downloadSong(song.name, (percent) => {
+            if (seq === loadSeqRef.current) setDownloading({ name: song.name, percent })
+          })
+          if (seq !== loadSeqRef.current) return
           target = getSongByName(song.name) ?? song
         }
         let loaded = await Promise.all(
@@ -75,7 +86,9 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
             }
           }),
         )
+        if (seq !== loadSeqRef.current) return
         const savedPractice = await loadPracticeState(target.name)
+        if (seq !== loadSeqRef.current) return
         if (savedPractice) {
           loaded = loaded.map((track) => ({ ...track, ...(savedPractice.tracks[track.name] ?? {}) }))
         }
@@ -87,23 +100,30 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
         setActiveSong(target.name)
         const restoredLoop =
           savedPractice?.loopRange && savedPractice.loopRange[1] - savedPractice.loopRange[0] >= 2
-            ? savedPractice.loopRange
+            ? ([
+                Math.max(0, Math.min(savedPractice.loopRange[0], engine.duration)),
+                Math.max(0, Math.min(savedPractice.loopRange[1], engine.duration)),
+              ] as [number, number])
             : undefined
-        const restoredLooping = Boolean(restoredLoop && savedPractice?.looping)
-        setLoopRange(restoredLoop)
+        const validLoop = restoredLoop && restoredLoop[1] - restoredLoop[0] >= 2 ? restoredLoop : undefined
+        const restoredLooping = Boolean(validLoop && savedPractice?.looping)
+        setLoopRange(validLoop)
         setLooping(restoredLooping)
-        if (restoredLoop && restoredLooping) engine.setLoopRange({ start: restoredLoop[0], end: restoredLoop[1] })
+        if (validLoop && restoredLooping) engine.setLoopRange({ start: validLoop[0], end: validLoop[1] })
         setClockTime(0)
         setTransport({ duration: engine.duration, isPlaying: false })
         await library.touchSong(target.name, { duration: engine.duration })
       } catch (reason) {
+        if (seq !== loadSeqRef.current) return
         setError(t('loadSongFailed', { name: song.name, message: errorMessage(reason, t('unknownAudioLoadingError')) }))
       } finally {
-        setLoadingSong(undefined)
-        setDownloading(undefined)
+        if (seq === loadSeqRef.current) {
+          setLoadingSong(undefined)
+          setDownloading(undefined)
+        }
       }
     },
-    [engine, library, setTransport, setError, setNotice, t],
+    [engine, library, setTransport, setError, setNotice, t, unloadEngine],
   )
 
   const seek = useCallback(
@@ -174,32 +194,38 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
   )
 
   const clearActive = useCallback(() => {
-    engine.stop()
+    loadSeqRef.current += 1
+    unloadEngine()
     engine.setLoopRange()
     setActiveSong(undefined)
+    setLoadingSong(undefined)
+    setDownloading(undefined)
     setTracks([])
     setLoopRange(undefined)
     setLooping(false)
     setClockTime(0)
     setTransport({ duration: 0, isPlaying: false })
-  }, [engine, setTransport])
+  }, [engine, setTransport, unloadEngine])
 
   const deleteStem = useCallback(
     (track: TrackState) => {
       if (!track || !activeSong) return
       const stemTitle = track.name.replace(/\.[^.]+$/, '')
+      const targetSong = activeSong
       confirm({
         title: t('deleteStemTitle'),
-        body: t('deleteStemBody', { stem: stemTitle, song: songDisplayName(activeSong) }),
+        body: t('deleteStemBody', { stem: stemTitle, song: songDisplayName(targetSong) }),
         action: async () => {
           try {
-            await library.deleteStem(activeSong, track.name)
+            await library.deleteStem(targetSong, track.name)
             engine.removeTrack(track.id)
-            setTracks((items) => {
-              const remaining = items.filter((item) => item.id !== track.id)
-              if (!remaining.length) clearActive()
-              return remaining
-            })
+            useSyncStore.getState().scheduleSync()
+            if (engine.duration <= 0) {
+              clearActive()
+            } else {
+              setTracks((items) => items.filter((item) => item.id !== track.id))
+              setTransport({ duration: engine.duration })
+            }
           } catch (reason) {
             setError(
               t('deleteStemFailed', { stem: track.name, message: errorMessage(reason, t('unknownStemDeletionError')) }),
@@ -208,7 +234,7 @@ export function usePlayback({ engine, library, setTransport, setError, setNotice
         },
       })
     },
-    [activeSong, clearActive, confirm, engine, library, setError, t],
+    [activeSong, clearActive, confirm, engine, library, setError, setTransport, t],
   )
 
   // Persist mixer/loop state per song so practicing survives restarts.
