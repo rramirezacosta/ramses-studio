@@ -2,14 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 function installFallbackWorker() {
   class MockWorker {
-    private listeners = new Set<(event: MessageEvent) => void>()
+    private listeners = new Map<string, Set<(event: Event) => void>>()
 
-    addEventListener(_type: string, listener: (event: MessageEvent) => void) {
-      this.listeners.add(listener)
+    addEventListener(type: string, listener: (event: Event) => void) {
+      const group = this.listeners.get(type) ?? new Set()
+      group.add(listener)
+      this.listeners.set(type, group)
     }
 
-    removeEventListener(_type: string, listener: (event: MessageEvent) => void) {
-      this.listeners.delete(listener)
+    removeEventListener(type: string, listener: (event: Event) => void) {
+      this.listeners.get(type)?.delete(listener)
     }
 
     postMessage(message: { type: string; id: number; buffer: ArrayBuffer }) {
@@ -18,7 +20,7 @@ function installFallbackWorker() {
           const event = {
             data: { type: 'decode-on-main', id: message.id, buffer: message.buffer },
           } as MessageEvent
-          this.listeners.forEach((listener) => listener(event))
+          this.listeners.get('message')?.forEach((listener) => listener(event))
         })
       }
     }
@@ -148,5 +150,51 @@ describe('decodeAudioInWorker main-thread fallback', () => {
 
     expect(contextOptions).toEqual([{ sampleRate: 44_100 }])
     expect(decoded.sampleRate).toBe(44_100)
+  })
+
+  it('rejects pending requests and recreates the worker after a worker crash', async () => {
+    let created = 0
+    class CrashingWorker {
+      private listeners = new Map<string, Set<(event: Event) => void>>()
+      terminate = vi.fn()
+
+      constructor() {
+        created += 1
+      }
+
+      addEventListener(type: string, listener: (event: Event) => void) {
+        const group = this.listeners.get(type) ?? new Set()
+        group.add(listener)
+        this.listeners.set(type, group)
+      }
+
+      postMessage(message: { type: string; id: number }) {
+        queueMicrotask(() => {
+          if (created === 1) {
+            this.listeners.get('error')?.forEach((listener) => listener(new Event('error')))
+          } else {
+            const event = {
+              data: {
+                type: 'decoded',
+                id: message.id,
+                sampleRate: 44_100,
+                numberOfChannels: 1,
+                duration: 1 / 44_100,
+                channels: [new Float32Array([0.5])],
+              },
+            } as MessageEvent
+            this.listeners.get('message')?.forEach((listener) => listener(event))
+          }
+        })
+      }
+    }
+
+    vi.stubGlobal('Worker', CrashingWorker)
+    const { decodeAudioInWorker } = await import('./decodeAudio')
+
+    await expect(decodeAudioInWorker(new ArrayBuffer(8))).rejects.toThrow('Audio worker terminated unexpectedly.')
+    const recovered = await decodeAudioInWorker(new ArrayBuffer(8))
+    expect(created).toBe(2)
+    expect(recovered.sampleRate).toBe(44_100)
   })
 })

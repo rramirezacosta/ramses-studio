@@ -1,9 +1,78 @@
+type PendingWorkerRequest =
+  | {
+      kind: 'decode'
+      resolve: (value: DecodedAudio) => void
+      reject: (reason: Error) => void
+    }
+  | {
+      kind: 'peaks'
+      resolve: (value: { min: number; max: number }[]) => void
+      reject: (reason: Error) => void
+    }
+
 let worker: Worker | null = null
 let nextId = 1
+const pendingRequests = new Map<number, PendingWorkerRequest>()
+
+function resetWorkerWithError(message: string) {
+  const instance = worker
+  worker = null
+  if (instance) {
+    try {
+      instance.terminate?.()
+    } catch {
+      // Ignore termination errors on already-dead workers.
+    }
+  }
+  const error = new Error(message)
+  const requests = [...pendingRequests.values()]
+  pendingRequests.clear()
+  for (const request of requests) request.reject(error)
+}
 
 function getWorker(): Worker {
   if (!worker) {
-    worker = new Worker(new URL('./audio.worker.ts', import.meta.url), { type: 'module' })
+    const instance = new Worker(new URL('./audio.worker.ts', import.meta.url), { type: 'module' })
+    instance.addEventListener('message', (event: MessageEvent) => {
+      const data = event.data as Record<string, unknown> | undefined
+      const id = typeof data?.id === 'number' ? data.id : undefined
+      if (id === undefined) return
+      const pending = pendingRequests.get(id)
+      if (!pending) return
+      pendingRequests.delete(id)
+      if (pending.kind === 'decode') {
+        if (data?.type === 'decoded') {
+          pending.resolve({
+            sampleRate: data.sampleRate as number,
+            numberOfChannels: data.numberOfChannels as number,
+            duration: data.duration as number,
+            channels: data.channels as Float32Array[],
+          })
+        } else if (data?.type === 'decode-on-main') {
+          // The worker handed the buffer back: WebKit lacks OfflineAudioContext there.
+          decodeOnMainThread(data.buffer as ArrayBuffer).then(pending.resolve, (reason) =>
+            pending.reject(reason instanceof Error ? reason : new Error(String(reason))),
+          )
+        } else {
+          pending.reject(new Error(typeof data?.error === 'string' ? data.error : 'Audio decoding failed.'))
+        }
+      } else if (data?.type === 'peaks') {
+        pending.resolve(data.peaks as { min: number; max: number }[])
+      } else {
+        pending.reject(new Error(typeof data?.error === 'string' ? data.error : 'Peak generation failed.'))
+      }
+    })
+    const onWorkerFailure = (event: Event) => {
+      // Ignore synthetic mocks that dispatch valid message payloads to every listener.
+      const maybeData = (event as MessageEvent).data as Record<string, unknown> | undefined
+      if (maybeData && typeof maybeData === 'object' && typeof maybeData.id === 'number') return
+      const message =
+        event instanceof ErrorEvent && event.message ? event.message : 'Audio worker terminated unexpectedly.'
+      resetWorkerWithError(message)
+    }
+    instance.addEventListener('error', onWorkerFailure)
+    instance.addEventListener('messageerror', onWorkerFailure)
+    worker = instance
   }
   return worker
 }
@@ -74,27 +143,15 @@ export function decodeAudioInWorker(arrayBuffer: ArrayBuffer): Promise<DecodedAu
   return new Promise<DecodedAudio>((resolve, reject) => {
     const id = nextId++
     const instance = getWorker()
-    const handler = (event: MessageEvent) => {
-      if (event.data?.id !== id) return
-      instance.removeEventListener('message', handler)
-      if (event.data.type === 'decoded') {
-        resolve({
-          sampleRate: event.data.sampleRate,
-          numberOfChannels: event.data.numberOfChannels,
-          duration: event.data.duration,
-          channels: event.data.channels,
-        })
-      } else if (event.data.type === 'decode-on-main') {
-        // The worker handed the buffer back: WebKit lacks OfflineAudioContext there.
-        decodeOnMainThread(event.data.buffer as ArrayBuffer).then(resolve, reject)
-      } else {
-        reject(new Error(event.data.error ?? 'Audio decoding failed.'))
-      }
+    pendingRequests.set(id, { kind: 'decode', resolve, reject })
+    try {
+      // Transfer the ArrayBuffer directly to the worker to avoid cloning
+      // the entire file into memory.
+      instance.postMessage({ type: 'decode', id, buffer: arrayBuffer }, [arrayBuffer])
+    } catch (reason) {
+      pendingRequests.delete(id)
+      reject(reason instanceof Error ? reason : new Error(String(reason)))
     }
-    instance.addEventListener('message', handler)
-    // Transfer the ArrayBuffer directly to the worker to avoid cloning
-    // the entire file into memory.
-    instance.postMessage({ type: 'decode', id, buffer: arrayBuffer }, [arrayBuffer])
   })
 }
 
@@ -105,16 +162,7 @@ export function computePeaksInWorker(
   return new Promise((resolve, reject) => {
     const id = nextId++
     const instance = getWorker()
-    const handler = (event: MessageEvent) => {
-      if (event.data?.id !== id) return
-      instance.removeEventListener('message', handler)
-      if (event.data.type === 'peaks') {
-        resolve(event.data.peaks)
-      } else {
-        reject(new Error(event.data.error ?? 'Peak generation failed.'))
-      }
-    }
-    instance.addEventListener('message', handler)
+    pendingRequests.set(id, { kind: 'peaks', resolve, reject })
     // Copy into fresh ArrayBuffers and transfer ownership to the worker. This
     // avoids SharedArrayBuffer, which needs cross-origin isolation headers that
     // Tauri's custom asset protocol does not provide.
@@ -123,9 +171,14 @@ export function computePeaksInWorker(
       copy.set(channel)
       return copy
     })
-    instance.postMessage(
-      { type: 'peaks', id, channels: transferred, columns },
-      transferred.map((channel) => channel.buffer),
-    )
+    try {
+      instance.postMessage(
+        { type: 'peaks', id, channels: transferred, columns },
+        transferred.map((channel) => channel.buffer),
+      )
+    } catch (reason) {
+      pendingRequests.delete(id)
+      reject(reason instanceof Error ? reason : new Error(String(reason)))
+    }
   })
 }
