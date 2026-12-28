@@ -56,6 +56,17 @@ export function openLibrary(): Promise<RamsesDatabase> {
           database.createObjectStore('kv', { keyPath: 'key' })
         }
       },
+      blocking(_currentVersion, _blockedVersion, event) {
+        const target = event.target as IDBDatabase | null
+        target?.close()
+        databasePromise = null
+      },
+      terminated() {
+        databasePromise = null
+      },
+    }).catch((reason) => {
+      databasePromise = null
+      throw reason
     })
   }
   return databasePromise
@@ -108,6 +119,30 @@ export async function putSong(song: SongRecord): Promise<void> {
   await database.put('songs', song)
 }
 
+/**
+ * Atomically write/delete media blobs alongside their song record in a single
+ * readwrite transaction so a crash or quota error never leaves orphaned blobs
+ * or dangling file references.
+ */
+export async function putSongWithFiles(
+  song: SongRecord,
+  filesToPut: FileRecord[],
+  fileIdsToDelete: RecordId[] = [],
+): Promise<void> {
+  const database = await openLibrary()
+  const transaction = database.transaction(['files', 'songs'], 'readwrite')
+  const files = transaction.objectStore('files')
+  const songs = transaction.objectStore('songs')
+  for (const file of filesToPut) {
+    files.put(file)
+  }
+  for (const fileId of fileIdsToDelete) {
+    files.delete(fileId)
+  }
+  songs.put(song)
+  await transaction.done
+}
+
 export async function getSong(name: string): Promise<SongRecord | undefined> {
   const database = await openLibrary()
   return database.get('songs', name)
@@ -147,23 +182,26 @@ export async function deleteSongWithFiles(name: string): Promise<void> {
  * Rename a song (its key is the slug) while keeping the referenced files
  * untouched, atomically within a single transaction.
  */
-export async function renameSong(oldName: string, newName: string): Promise<void> {
+export async function renameSong(oldName: string, newName: string, createdAt?: number): Promise<void> {
   const database = await openLibrary()
   const transaction = database.transaction('songs', 'readwrite')
   const songs = transaction.objectStore('songs')
   const song = await songs.get(oldName)
   if (song) {
     await songs.delete(oldName)
-    await songs.put({ ...song, name: newName })
+    await songs.put({ ...song, name: newName, ...(createdAt !== undefined ? { createdAt } : {}) })
   }
   await transaction.done
 }
 
-/** Merge a patch into a song record (lastOpened, duration, stem map updates...). */
+/** Merge a patch into a song record atomically within a single transaction. */
 export async function updateSong(name: string, patch: Partial<Omit<SongRecord, 'name'>>): Promise<void> {
   const database = await openLibrary()
-  const song = await database.get('songs', name)
-  if (song) await database.put('songs', { ...song, ...patch, name })
+  const transaction = database.transaction('songs', 'readwrite')
+  const songs = transaction.objectStore('songs')
+  const song = await songs.get(name)
+  if (song) await songs.put({ ...song, ...patch, name })
+  await transaction.done
 }
 
 // --- kv ---
@@ -177,4 +215,9 @@ export async function getKv<T>(key: string): Promise<T | undefined> {
 export async function setKv<T>(key: string, value: T): Promise<void> {
   const database = await openLibrary()
   await database.put('kv', { key, value })
+}
+
+export async function deleteKv(key: string): Promise<void> {
+  const database = await openLibrary()
+  await database.delete('kv', key)
 }

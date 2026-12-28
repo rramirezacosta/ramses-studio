@@ -1,15 +1,5 @@
 import { create } from 'zustand'
-import {
-  deleteFile,
-  deleteSongWithFiles,
-  getFile,
-  isQuotaError,
-  listSongs,
-  putFiles,
-  putSong,
-  renameSong,
-  updateSong,
-} from '../db/db'
+import { deleteSongWithFiles, getFile, isQuotaError, listSongs, putSong, putSongWithFiles, renameSong } from '../db/db'
 import { newRecordId, type FileRecord, type RecordId, type SongPayload, type SongRecord } from '../db/types'
 import { clearTombstone, recordTombstone } from '../sync/tombstones'
 import type { Song } from '../types/audio'
@@ -100,17 +90,25 @@ function buildFileRecord(recordId: RecordId, name: string, mime: string, bytes: 
 }
 
 /**
- * Write multiple files in a single batch transaction. Re-throws LibraryQuotaError
- * when the storage quota is exceeded, mirroring the single-file write semantics.
+ * Write song metadata and media file changes in a single atomic transaction,
+ * translating browser storage quota errors into LibraryQuotaError.
  */
-async function putFilesOrQuota(records: FileRecord[]): Promise<void> {
-  if (records.length === 0) return
+async function putSongWithFilesOrQuota(
+  song: SongRecord,
+  filesToPut: FileRecord[],
+  fileIdsToDelete: RecordId[] = [],
+): Promise<void> {
   try {
-    await putFiles(records)
+    await putSongWithFiles(song, filesToPut, fileIdsToDelete)
   } catch (reason) {
     if (isQuotaError(reason)) throw new LibraryQuotaError()
     throw reason
   }
+}
+
+function hasAllLocalStems(stems: Record<string, RecordId | null>): boolean {
+  const values = Object.values(stems)
+  return values.length > 0 && values.every((fileId) => fileId !== null)
 }
 
 /** A media file to store together with its song record. */
@@ -142,46 +140,52 @@ async function computeRecordSize(record: SongRecord): Promise<number> {
 
 async function writeSongWithFiles(record: SongRecord, files: PendingFile[]): Promise<Song> {
   const fileRecords: FileRecord[] = []
-  try {
-    const stemFileIds: Record<string, RecordId> = {}
-    let coverFileId: RecordId | undefined
-    let coverBytes: Uint8Array | undefined
-    for (const file of files) {
-      const fileId = newRecordId()
-      fileRecords.push(buildFileRecord(fileId, file.name, file.mime, file.bytes))
-      if (file.isCover) {
-        coverFileId = fileId
-        coverBytes = file.bytes
-      } else if (file.stemName) {
-        stemFileIds[file.stemName] = fileId
-      }
+  const stemFileIds: Record<string, RecordId> = {}
+  let coverFileId: RecordId | undefined
+  let coverBytes: Uint8Array | undefined
+  for (const file of files) {
+    const fileId = newRecordId()
+    fileRecords.push(buildFileRecord(fileId, file.name, file.mime, file.bytes))
+    if (file.isCover) {
+      coverFileId = fileId
+      coverBytes = file.bytes
+    } else if (file.stemName) {
+      stemFileIds[file.stemName] = fileId
     }
-    // Write all files in a single batch transaction.
-    await putFilesOrQuota(fileRecords)
-    const full: SongRecord = {
-      ...record,
-      // Seed stems (null ids for a remote-only pull) survive for files not provided.
-      stems: { ...record.stems, ...stemFileIds },
-      ...(coverFileId ? { coverFileId } : {}),
-      ...(Object.keys(stemFileIds).length ? { remoteOnly: false } : { remoteOnly: true }),
-      size: files.reduce((sum, file) => sum + file.bytes.length, 0),
-    }
-    await putSong(full)
-    const { records, covers } = useLibraryStore.getState()
-    records.set(full.name, full)
-    if (coverFileId && coverBytes) {
-      covers.set(
-        full.name,
-        URL.createObjectURL(new Blob([coverBytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })),
-      )
-    }
-    useLibraryStore.setState({ songs: buildUiSongs(records, covers) })
-    return toUiSong(full, covers)
-  } catch (reason) {
-    // Never leave a half-imported song: roll back any blobs already written.
-    await Promise.allSettled(fileRecords.map((fileRecord) => deleteFile(fileRecord.id)))
-    throw reason
   }
+  const existing = useLibraryStore.getState().records.get(record.name)
+  const obsoleteFileIds = existing
+    ? [
+        ...Object.values(existing.stems).filter((fileId): fileId is RecordId => fileId !== null),
+        ...(existing.coverFileId ? [existing.coverFileId] : []),
+      ]
+    : []
+  const mergedStems = { ...record.stems, ...stemFileIds }
+  const full: SongRecord = {
+    ...record,
+    // Seed stems (null ids for a remote-only pull) survive for files not provided.
+    stems: mergedStems,
+    ...(coverFileId ? { coverFileId } : {}),
+    remoteOnly: !hasAllLocalStems(mergedStems),
+    size: files.reduce((sum, file) => sum + file.bytes.length, 0),
+  }
+  // Commit blobs, obsolete-blob cleanup, and song metadata atomically.
+  await putSongWithFilesOrQuota(full, fileRecords, obsoleteFileIds)
+  const { records, covers } = useLibraryStore.getState()
+  records.set(full.name, full)
+  const previousCover = covers.get(full.name)
+  if (coverFileId && coverBytes) {
+    if (previousCover) URL.revokeObjectURL(previousCover)
+    covers.set(
+      full.name,
+      URL.createObjectURL(new Blob([coverBytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })),
+    )
+  } else if (previousCover && !coverFileId) {
+    URL.revokeObjectURL(previousCover)
+    covers.delete(full.name)
+  }
+  useLibraryStore.setState({ songs: buildUiSongs(records, covers) })
+  return toUiSong(full, covers)
 }
 
 /** Remove a song from the in-memory maps and refresh the UI list. */
@@ -282,21 +286,22 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const record = get().records.get(name)
     if (!record) return
     const next = { ...record, ...patch, lastOpened: Date.now() }
-    get().records.set(name, next)
     await putSong(next)
+    get().records.set(name, next)
+    set({ songs: buildUiSongs(get().records, get().covers) })
   },
 
   renameSongName: async (oldName, newName) => {
     const { records, covers } = get()
     const record = records.get(oldName)
     if (!record || oldName === newName) return
-    await renameSong(oldName, newName)
+    // Renaming back onto a deleted slug re-creates it; persist the fresh
+    // createdAt so the sync tombstone rule (createdAt > deletedAt) survives restarts.
+    const clearedTombstone = await clearTombstone(newName)
+    const createdAt = clearedTombstone ? Date.now() : record.createdAt
+    await renameSong(oldName, newName, createdAt)
     await recordTombstone(oldName)
     records.delete(oldName)
-    // Renaming back onto a deleted slug re-creates it; a fresh createdAt keeps
-    // the sync tombstone rule (createdAt > deletedAt) from deleting the song.
-    let createdAt = record.createdAt
-    if (await clearTombstone(newName)) createdAt = Date.now()
     records.set(newName, { ...record, name: newName, createdAt })
     const cover = covers.get(oldName)
     if (cover) {
@@ -343,35 +348,53 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const record = get().records.get(name)
     if (!record) throw new Error(`"${name}" is not in the local library.`)
     const fileRecords: FileRecord[] = []
-    try {
-      const stems = { ...record.stems }
-      for (const { stemName, bytes } of files) {
-        const fileId = newRecordId()
-        fileRecords.push(buildFileRecord(fileId, `${stemName}.mp3`, 'audio/mpeg', bytes))
-        stems[stemName] = fileId
-      }
-      let coverFileId = record.coverFileId
-      if (cover?.length) {
-        if (record.coverFileId) await deleteFile(record.coverFileId)
-        coverFileId = newRecordId()
-        fileRecords.push(buildFileRecord(coverFileId, 'cover.jpg', 'image/jpeg', cover))
-        const { covers } = get()
-        const previous = covers.get(name)
-        if (previous) URL.revokeObjectURL(previous)
-        covers.set(name, URL.createObjectURL(new Blob([cover as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })))
-      }
-      // Write all stem files (and cover if present) in a single batch transaction.
-      await putFilesOrQuota(fileRecords)
-      const next: SongRecord = { ...record, stems, ...(coverFileId ? { coverFileId } : {}), remoteOnly: false }
-      next.size = await computeRecordSize(next)
-      await putSong(next)
-      get().records.set(name, next)
-      set({ songs: buildUiSongs(get().records, get().covers) })
-      return toUiSong(next, get().covers)
-    } catch (reason) {
-      await Promise.allSettled(fileRecords.map((fileRecord) => deleteFile(fileRecord.id)))
-      throw reason
+    const obsoleteFileIds: RecordId[] = []
+    const stems = { ...record.stems }
+    for (const { stemName, bytes } of files) {
+      const previousStemId = stems[stemName]
+      if (previousStemId) obsoleteFileIds.push(previousStemId)
+      const fileId = newRecordId()
+      fileRecords.push(buildFileRecord(fileId, `${stemName}.mp3`, 'audio/mpeg', bytes))
+      stems[stemName] = fileId
     }
+    let coverFileId = record.coverFileId
+    if (cover?.length) {
+      if (record.coverFileId) obsoleteFileIds.push(record.coverFileId)
+      coverFileId = newRecordId()
+      fileRecords.push(buildFileRecord(coverFileId, 'cover.jpg', 'image/jpeg', cover))
+    }
+    const next: SongRecord = {
+      ...record,
+      stems,
+      ...(coverFileId ? { coverFileId } : {}),
+      // Only flip remoteOnly to false once every stem has a local blob; a
+      // cover-only refresh on a remote-only song must keep remoteOnly: true.
+      remoteOnly: !hasAllLocalStems(stems),
+    }
+    const addedSize = fileRecords.reduce((sum, file) => sum + file.size, 0)
+    let retainedSize = 0
+    const newIds = new Set(fileRecords.map((file) => file.id))
+    for (const fileId of Object.values(stems)) {
+      if (!fileId || newIds.has(fileId)) continue
+      const existing = await getFile(fileId)
+      if (existing) retainedSize += existing.size
+    }
+    if (coverFileId && !newIds.has(coverFileId)) {
+      const existing = await getFile(coverFileId)
+      if (existing) retainedSize += existing.size
+    }
+    next.size = retainedSize + addedSize
+    // Atomically persist new blobs, remove replaced blobs, and update the song.
+    await putSongWithFilesOrQuota(next, fileRecords, obsoleteFileIds)
+    if (cover?.length) {
+      const { covers } = get()
+      const previous = covers.get(name)
+      if (previous) URL.revokeObjectURL(previous)
+      covers.set(name, URL.createObjectURL(new Blob([cover as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })))
+    }
+    get().records.set(name, next)
+    set({ songs: buildUiSongs(get().records, get().covers) })
+    return toUiSong(next, get().covers)
   },
 
   evictSong: async (name) => {
@@ -380,14 +403,14 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     // Covers (a few KB) stay local so the sidebar keeps showing artwork.
     const stemIds = Object.values(record.stems).filter((fileId): fileId is RecordId => fileId !== null)
     if (!stemIds.length) return
-    await Promise.allSettled(stemIds.map((fileId) => deleteFile(fileId)))
+    const coverSize = record.coverFileId ? ((await getFile(record.coverFileId))?.size ?? 0) : 0
     const next: SongRecord = {
       ...record,
       stems: Object.fromEntries(Object.keys(record.stems).map((stemName) => [stemName, null])),
       remoteOnly: true,
+      size: coverSize,
     }
-    next.size = await computeRecordSize(next)
-    await putSong(next)
+    await putSongWithFilesOrQuota(next, [], stemIds)
     get().records.set(name, next)
     set({ songs: buildUiSongs(get().records, get().covers) })
   },
@@ -403,18 +426,18 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const fileId = record?.stems[stemName]
     if (!record || !fileId) return
     const remaining = Object.keys(record.stems).filter((key) => key !== stemName)
-    await deleteFile(fileId)
     // Covers alone do not keep a song alive, matching the previous on-disk behavior.
     if (!remaining.length) {
       await deleteSongWithFiles(name)
+      await recordTombstone(name)
       await forgetSong(name)
       return
     }
     const stems = { ...record.stems }
     delete stems[stemName]
-    const nextRecord = { ...record, stems }
+    const nextRecord: SongRecord = { ...record, stems }
     nextRecord.size = await computeRecordSize(nextRecord)
-    await updateSong(name, { stems, size: nextRecord.size })
+    await putSongWithFilesOrQuota(nextRecord, [], [fileId])
     get().records.set(name, nextRecord)
     set({ songs: buildUiSongs(get().records, get().covers) })
   },

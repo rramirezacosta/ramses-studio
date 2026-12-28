@@ -37,4 +37,24 @@ describe('library store lookups', () => {
     expect(uniqueName('new-song')).toBe('new-song')
     expect(hasName('pink-floyd--time-1')).toBe(false)
   })
+
+  it('preserves remoteOnly when refreshing only the cover of a remote-only song', async () => {
+    const remoteRecord: SongRecord = {
+      name: 'remote--song',
+      createdAt: 1,
+      lastOpened: 1,
+      duration: 100,
+      stems: { vocals: null, drums: null },
+      remoteOnly: true,
+    }
+    useLibraryStore.setState({
+      records: new Map([['remote--song', remoteRecord]]),
+      songs: [{ name: 'remote--song', stems: ['drums', 'vocals'], remoteOnly: true, duration: 100, lastOpened: 1 }],
+      covers: new Map(),
+    })
+
+    const updated = await useLibraryStore.getState().applyStemFiles('remote--song', [], new Uint8Array([1, 2, 3]))
+    expect(updated.remoteOnly).toBe(true)
+    expect(useLibraryStore.getState().records.get('remote--song')?.remoteOnly).toBe(true)
+  })
 })
