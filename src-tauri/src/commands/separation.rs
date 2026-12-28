@@ -22,8 +22,35 @@ pub struct SeparationResult {
     pub stems: Vec<&'static str>,
 }
 
+const MAX_SEPARATION_AUDIO_BYTES: usize = 512 * 1024 * 1024;
+const MAX_STAGED_JOBS: usize = 2;
+
 struct PendingJob {
+    created_at: Instant,
     stems: HashMap<String, Vec<u8>>,
+}
+
+struct ActiveImportGuard {
+    flag: Arc<AtomicBool>,
+}
+
+impl ActiveImportGuard {
+    fn register() -> Result<Self, String> {
+        let flag = Arc::new(AtomicBool::new(false));
+        active_imports()
+            .lock()
+            .map_err(|error| error.to_string())?
+            .push(flag.clone());
+        Ok(Self { flag })
+    }
+}
+
+impl Drop for ActiveImportGuard {
+    fn drop(&mut self) {
+        if let Ok(mut flags) = active_imports().lock() {
+            flags.retain(|flag| !Arc::ptr_eq(flag, &self.flag));
+        }
+    }
 }
 
 fn jobs() -> &'static Mutex<HashMap<String, PendingJob>> {
@@ -56,24 +83,17 @@ pub async fn model_status(app: AppHandle) -> Result<ModelStatus, String> {
 /// The cancellation flag is shared with `cancel_import` so a transfer can be stopped.
 #[tauri::command]
 pub async fn download_model(app: AppHandle) -> Result<(), String> {
-    let cancelled = Arc::new(AtomicBool::new(false));
-    active_imports()
-        .lock()
-        .map_err(|error| error.to_string())?
-        .push(cancelled.clone());
-
-    let result = model::ensure_model(&app, &cancelled).await.map(|_| ());
-
-    if let Ok(mut flags) = active_imports().lock() {
-        flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
-    }
-    result
+    let guard = ActiveImportGuard::register()?;
+    model::ensure_model(&app, &guard.flag).await.map(|_| ())
 }
 
 #[tauri::command]
 pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<SeparationResult, String> {
     let bytes = match request.body() {
-        InvokeBody::Raw(bytes) if !bytes.is_empty() => bytes.clone(),
+        InvokeBody::Raw(bytes) if !bytes.is_empty() && bytes.len() <= MAX_SEPARATION_AUDIO_BYTES => bytes.clone(),
+        InvokeBody::Raw(bytes) if bytes.len() > MAX_SEPARATION_AUDIO_BYTES => {
+            return Err("Input audio exceeds the maximum supported size.".into());
+        }
         _ => return Err("Invalid audio data.".into()),
     };
     let sample_rate: usize = header_string(&request, "x-sample-rate")
@@ -83,13 +103,11 @@ pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<Sepa
     if sample_rate != SAMPLE_RATE {
         return Err(format!("Input audio must be sampled at {SAMPLE_RATE} Hz."));
     }
-    let (left, right) = decode_stereo_audio(&bytes)?;
+    let (left, right) = tauri::async_runtime::spawn_blocking(move || decode_stereo_audio(&bytes))
+        .await
+        .map_err(|error| error.to_string())??;
 
-    let cancelled = Arc::new(AtomicBool::new(false));
-    active_imports()
-        .lock()
-        .map_err(|error| error.to_string())?
-        .push(cancelled.clone());
+    let guard = ActiveImportGuard::register()?;
 
     // The model is fetched by `download_model` after user consent; separation
     // itself never triggers a silent download.
@@ -101,27 +119,21 @@ pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<Sepa
         Ok(None) => {
             let error = "The AI model is not installed. Accept the model download prompt and try again.".to_string();
             eprintln!("[model] separation aborted: {error}");
-            if let Ok(mut flags) = active_imports().lock() {
-                flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
-            }
             return Err(error);
         }
         Err(error) => {
             eprintln!("[model] separation aborted: model unavailable: {error}");
-            if let Ok(mut flags) = active_imports().lock() {
-                flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
-            }
             return Err(error);
         }
     };
     let _ = app.emit("songs:import-stage", "Loading model...");
 
-    let staged = tauri::async_runtime::spawn_blocking({
+    let staged_stems = tauri::async_runtime::spawn_blocking({
         let app = app.clone();
-        let cancelled = cancelled.clone();
-        move || {
+        let cancelled = guard.flag.clone();
+        move || -> Result<HashMap<String, Vec<u8>>, String> {
             let mut last_progress = Instant::now();
-            separation::separate(&model, &left, &right, &cancelled, &mut |current, total| {
+            let stems = separation::separate(&model, &left, &right, &cancelled, &mut |current, total| {
                 let now = Instant::now();
                 if now.duration_since(last_progress).as_millis() >= 250 || current == total {
                     last_progress = now;
@@ -134,29 +146,40 @@ pub async fn separate_stems(app: AppHandle, request: Request<'_>) -> Result<Sepa
                         }),
                     );
                 }
-            })
+            })?;
+            let mut encoded = HashMap::with_capacity(STEM_NAMES.len());
+            for (name, (stem_left, stem_right)) in stems {
+                encoded.insert(
+                    name.to_string(),
+                    separation::encode_wav(&stem_left, &stem_right, SAMPLE_RATE as u32),
+                );
+            }
+            Ok(encoded)
         }
     })
     .await
-    .map_err(|error| error.to_string())?;
-
-    if let Ok(mut flags) = active_imports().lock() {
-        flags.retain(|flag| !Arc::ptr_eq(flag, &cancelled));
-    }
-    let stems = staged?;
+    .map_err(|error| error.to_string())??;
 
     let job_id = unique_id();
-    let mut staged_stems = HashMap::with_capacity(STEM_NAMES.len());
-    for (name, (left, right)) in stems {
-        staged_stems.insert(
-            name.to_string(),
-            separation::encode_wav(&left, &right, SAMPLE_RATE as u32),
+    {
+        let mut map = jobs().lock().map_err(|error| error.to_string())?;
+        // Evict oldest abandoned jobs if the cache exceeds MAX_STAGED_JOBS.
+        while map.len() >= MAX_STAGED_JOBS {
+            let oldest = map
+                .iter()
+                .min_by_key(|(_, job)| job.created_at)
+                .map(|(id, _)| id.clone());
+            let Some(oldest) = oldest else { break };
+            map.remove(&oldest);
+        }
+        map.insert(
+            job_id.clone(),
+            PendingJob {
+                created_at: Instant::now(),
+                stems: staged_stems,
+            },
         );
     }
-    jobs()
-        .lock()
-        .map_err(|error| error.to_string())?
-        .insert(job_id.clone(), PendingJob { stems: staged_stems });
 
     Ok(SeparationResult {
         job_id,
@@ -172,6 +195,9 @@ pub fn take_stem(job_id: String, name: String) -> Result<Response, String> {
     let mut jobs = jobs().lock().map_err(|error| error.to_string())?;
     let job = jobs.get_mut(&job_id).ok_or("Stem data is no longer available.")?;
     let data = job.stems.remove(&name).ok_or("Stem data is no longer available.")?;
+    if job.stems.is_empty() {
+        jobs.remove(&job_id);
+    }
     Ok(Response::new(data))
 }
 

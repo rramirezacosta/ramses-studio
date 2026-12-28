@@ -11,7 +11,7 @@ pub mod model;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use ort::session::{builder::GraphOptimizationLevel, Session};
 use ort::value::Tensor;
@@ -31,6 +31,26 @@ const MODEL_FILE: &str = "htdemucs_6s.onnx";
 struct Normalization {
     mean: f64,
     scale: f64,
+}
+
+/// Compute global mean/variance directly across planar left/right slices
+/// without allocating a full-track interleaved/planar copy in memory.
+fn compute_stereo_stats(left: &[f32], right: &[f32]) -> Normalization {
+    let total = (left.len() + right.len()) as f64;
+    let mut mean = 0.0f64;
+    for &sample in left.iter().chain(right.iter()) {
+        mean += sample as f64;
+    }
+    mean /= total;
+    let mut variance = 0.0f64;
+    for &sample in left.iter().chain(right.iter()) {
+        let difference = sample as f64 - mean;
+        variance += difference * difference;
+    }
+    Normalization {
+        mean,
+        scale: (variance / total).sqrt() + 1e-5,
+    }
 }
 
 /// Global mean/variance stereo normalization. The TypeScript code accumulates
@@ -164,47 +184,57 @@ struct Engine {
     session: Mutex<Session>,
 }
 
-static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
+fn engine_slot() -> &'static Mutex<Option<Arc<Engine>>> {
+    static ENGINE: OnceLock<Mutex<Option<Arc<Engine>>>> = OnceLock::new();
+    ENGINE.get_or_init(|| Mutex::new(None))
+}
 
-fn engine(path: &Path) -> Result<&'static Engine, String> {
-    if let Some(existing) = ENGINE.get() {
+fn engine(path: &Path) -> Result<Arc<Engine>, String> {
+    let mut guard = engine_slot()
+        .lock()
+        .map_err(|error| format!("Engine initialization lock poisoned: {error}"))?;
+    if let Some(existing) = guard.as_ref() {
         eprintln!("[model] reusing already-loaded ONNX session");
-        return existing.as_ref().map_err(|error| error.clone());
+        return Ok(existing.clone());
     }
-    let engine = ENGINE.get_or_init(|| {
-        eprintln!("[model] initializing ONNX runtime (threads={})", std::thread::available_parallelism().map(|count| count.get()).unwrap_or(1));
-        let environment = ort::init()
-            .with_name("ramses-studio")
-            .with_telemetry(false)
-            .build()
-            .map_err(|error| error.to_string())?;
-        let threads = std::thread::available_parallelism()
+    eprintln!(
+        "[model] initializing ONNX runtime (threads={})",
+        std::thread::available_parallelism()
             .map(|count| count.get())
-            .unwrap_or(1);
-        let session = Session::builder(&environment)
-            .map_err(|error| error.to_string())?
-            .with_optimization_level(GraphOptimizationLevel::All)
-            .map_err(|error| error.to_string())?
-            .with_intra_threads(threads)
-            .map_err(|error| error.to_string())?
-            .with_inter_threads(1)
-            .map_err(|error| error.to_string())?
-            .commit_from_file(path)
-            .map_err(|error| {
-                eprintln!("[model] FAILED to load {}: {}", path.display(), error);
-                error.to_string()
-            })?;
-        eprintln!(
-            "[model] session loaded from {}: inputs={:?} outputs={:?}",
-            path.display(),
-            session.inputs().iter().map(|input| input.name()).collect::<Vec<_>>(),
-            session.outputs().iter().map(|output| output.name()).collect::<Vec<_>>(),
-        );
-        Ok(Engine {
-            session: Mutex::new(session),
-        })
+            .unwrap_or(1)
+    );
+    let environment = ort::init()
+        .with_name("ramses-studio")
+        .with_telemetry(false)
+        .build()
+        .map_err(|error| error.to_string())?;
+    let threads = std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(1);
+    let session = Session::builder(&environment)
+        .map_err(|error| error.to_string())?
+        .with_optimization_level(GraphOptimizationLevel::All)
+        .map_err(|error| error.to_string())?
+        .with_intra_threads(threads)
+        .map_err(|error| error.to_string())?
+        .with_inter_threads(1)
+        .map_err(|error| error.to_string())?
+        .commit_from_file(path)
+        .map_err(|error| {
+            eprintln!("[model] FAILED to load {}: {}", path.display(), error);
+            error.to_string()
+        })?;
+    eprintln!(
+        "[model] session loaded from {}: inputs={:?} outputs={:?}",
+        path.display(),
+        session.inputs().iter().map(|input| input.name()).collect::<Vec<_>>(),
+        session.outputs().iter().map(|output| output.name()).collect::<Vec<_>>(),
+    );
+    let loaded = Arc::new(Engine {
+        session: Mutex::new(session),
     });
-    engine.as_ref().map_err(|error| error.clone())
+    *guard = Some(loaded.clone());
+    Ok(loaded)
 }
 
 /// Run separation on planar stereo samples. Returns one `(left, right)` pair
@@ -232,10 +262,7 @@ pub fn separate(
         .lock()
         .map_err(|error| format!("The inference session was poisoned: {error}"))?;
 
-    let mut planar_input = vec![0.0f32; left.len() * 2];
-    planar_input[..left.len()].copy_from_slice(left);
-    planar_input[left.len()..].copy_from_slice(right);
-    let global_norm = normalize_stereo(&mut planar_input, None);
+    let global_norm = compute_stereo_stats(left, right);
 
     let total_segments = chunk_count(left.len());
     let mut accumulator = OverlapAccumulator::new(left.len());
@@ -260,20 +287,25 @@ pub fn separate(
         let outputs = session
             .run(ort::inputs! { "mix" => input })
             .map_err(|error| error.to_string())?;
-        let (shape, data) = outputs["stems"]
+        let stems_output = outputs
+            .get("stems")
+            .ok_or("Separation model output is missing the 'stems' tensor.")?;
+        let (shape, data) = stems_output
             .try_extract_tensor::<f32>()
             .map_err(|error| error.to_string())?;
+        let per_stem = 2 * TRAINING_SAMPLES;
         if shape.as_ref().len() != 4
+            || shape[0] != 1
             || shape[1] != STEM_NAMES.len() as i64
             || shape[2] != 2
             || shape[3] != TRAINING_SAMPLES as i64
+            || data.len() != STEM_NAMES.len() * per_stem
         {
             return Err(format!("Unexpected separation output shape: {shape}."));
         }
         let mut stems = data.to_vec();
         denormalize_stereo(&mut stems, global_norm);
 
-        let per_stem = 2 * TRAINING_SAMPLES;
         for (index, name) in STEM_NAMES.iter().enumerate() {
             let offset = index * per_stem;
             accumulator.add(name, start, &stems[offset..offset + per_stem])?;
