@@ -124,8 +124,9 @@ fn cleanup_import_paths(paths: Vec<String>) -> Result<(), String> {
     let mut directories = Vec::new();
     {
         let mut access = import_access().lock().map_err(|error| error.to_string())?;
-        for path in paths {
-            let path = PathBuf::from(path);
+        for raw in paths {
+            let raw_path = PathBuf::from(&raw);
+            let path = raw_path.canonicalize().unwrap_or(raw_path);
             access.approved_files.remove(&path);
             if access.staged_files.remove(&path) {
                 if let Some(parent) = path.parent() {
@@ -160,16 +161,22 @@ pub struct PreparedImport {
 
 #[tauri::command]
 pub async fn prepare_import(app: tauri::AppHandle) -> Result<Option<PreparedImport>, String> {
-    let selection = app
-        .dialog()
-        .file()
-        .set_title("Import audio for stem separation")
-        .add_filter("Audio files", &["wav", "flac", "mp3"])
-        .blocking_pick_file();
+    let picker_app = app.clone();
+    let selection = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .set_title("Import audio for stem separation")
+            .add_filter("Audio files", &["wav", "flac", "mp3"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|error| error.to_string())?;
     let _ = app.emit("songs:import-stage", "Preparing audio...");
     selection
         .map(|path| {
-            let path = approve_picker_file(&PathBuf::from(path.to_string()))?;
+            let file_path = path.into_path().map_err(|error| error.to_string())?;
+            let path = approve_picker_file(&file_path)?;
             Ok(PreparedImport {
                 source_name: path.to_string_lossy().into_owned(),
             })

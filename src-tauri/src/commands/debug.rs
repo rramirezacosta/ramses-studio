@@ -2,5 +2,15 @@
 /// WebView console output is otherwise invisible to CLI users.
 #[tauri::command]
 pub fn debug_log(message: String) {
-    eprintln!("[webview] {message}");
+    #[cfg(debug_assertions)]
+    {
+        let sanitized: String = message
+            .chars()
+            .take(4096)
+            .filter(|ch| !ch.is_control() || *ch == '\t' || *ch == '\n')
+            .collect();
+        eprintln!("[webview] {sanitized}");
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = message;
 }

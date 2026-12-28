@@ -22,10 +22,12 @@ export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in
 function subscribe<T>(event: string, listener: (payload: T) => void): () => void {
   let unlisten: (() => void) | undefined
   let cancelled = false
-  void listen<T>(event, ({ payload }) => listener(payload)).then((handle) => {
-    if (cancelled) handle()
-    else unlisten = handle
-  })
+  void listen<T>(event, ({ payload }) => listener(payload))
+    .then((handle) => {
+      if (cancelled) handle()
+      else unlisten = handle
+    })
+    .catch(() => undefined)
   return () => {
     cancelled = true
     unlisten?.()
@@ -93,8 +95,10 @@ function encodeStereoAudio(audio: StereoAudio): Uint8Array {
 }
 
 if (isTauri) {
-  forwardConsoleToCli()
-  console.log('[platform] Tauri bridge installed')
+  if (import.meta.env.DEV) {
+    forwardConsoleToCli()
+    console.log('[platform] Tauri bridge installed')
+  }
   window.api = {
     prepareImport: () => invoke<{ sourceName: string } | null>('prepare_import'),
     cancelImport: () => invoke<boolean>('cancel_import'),
