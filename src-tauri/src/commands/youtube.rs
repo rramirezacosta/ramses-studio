@@ -56,11 +56,17 @@ impl From<String> for YouTubeImportError {
 pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Result<PreparedYouTubeImport, YouTubeImportError> {
     let parsed = reqwest::Url::parse(&url)
         .map_err(|_| YouTubeImportError::validation("invalidYouTubeUrl", "Enter a valid YouTube URL."))?;
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err(YouTubeImportError::validation("invalidYouTubeUrl", "Enter a valid YouTube URL."));
+    }
     let host = parsed.host_str().unwrap_or("").to_lowercase();
-    if !(host == "youtube.com" || host.ends_with(".youtube.com") || host == "youtu.be" || host.ends_with(".youtu.be")) {
+    if !(host == "youtube.com" || host.ends_with(".youtube.com") || host == "youtu.be") {
         return Err(YouTubeImportError::validation("notYouTubeUrl", "Enter a YouTube URL."));
     }
-    if parsed.path() == "/playlist" || parsed.query_pairs().any(|(key, _)| key == "list") {
+    let normalized_path = parsed.path().to_ascii_lowercase();
+    if normalized_path.trim_end_matches('/') == "/playlist"
+        || parsed.query_pairs().any(|(key, _)| key == "list")
+    {
         return Err(YouTubeImportError::validation("unsupportedYouTubePlaylist", "Only single YouTube videos are supported."));
     }
 
@@ -78,6 +84,10 @@ pub async fn prepare_youtube_import(app: tauri::AppHandle, url: String) -> Resul
             Ok(result) => return Ok(result),
             Err(error) => {
                 eprintln!("[youtube] attempt {attempt}/{MAX_ATTEMPTS} failed: {}", error.message);
+                // Validation errors (playlists, unsupported URLs) will not succeed on retry.
+                if error.code != "importFailed" {
+                    return Err(error);
+                }
                 last_error = Some(error);
             }
         }
@@ -142,23 +152,22 @@ async fn prepare_youtube_import_once(
         video.title.clone()
     };
     let base = safe_file_name(&title, "audio");
-    let preferred = candidates[0];
-    let extension = match &preferred.container {
-        Some(Container::WebM) | Some(Container::Weba) => "webm",
-        Some(Container::M4a) => "m4a",
-        Some(Container::Mp4) => "mp4",
-        _ if preferred.video.is_some() => "mp4",
-        _ => "m4a",
-    };
-    let source_path = directory.join(format!("{base}.{extension}"));
-
     let _ = app.emit("songs:import-stage", "Downloading audio...");
     let mut last_error = "no downloadable format".to_string();
+    let mut downloaded_source: Option<PathBuf> = None;
     for format in candidates {
+        let extension = match &format.container {
+            Some(Container::WebM) | Some(Container::Weba) => "webm",
+            Some(Container::M4a) => "m4a",
+            Some(Container::Mp4) => "mp4",
+            _ if format.video.is_some() => "mp4",
+            _ => "m4a",
+        };
+        let candidate_path = directory.join(format!("{base}.{extension}"));
         eprintln!("[youtube] trying itag={:?}", format.itag);
         let progress_app = app.clone();
         let attempt = client
-            .download(format, &source_path)
+            .download(format, &candidate_path)
             // A failed attempt must never be resumed by the next format.
             .resume(false)
             .progress(move |progress| {
@@ -181,7 +190,8 @@ async fn prepare_youtube_import_once(
             .await;
         match attempt {
             Ok(()) => {
-                eprintln!("[youtube] audio staged at {}", source_path.display());
+                eprintln!("[youtube] audio staged at {}", candidate_path.display());
+                downloaded_source = Some(candidate_path);
                 break;
             }
             Err(error) => {
@@ -189,13 +199,13 @@ async fn prepare_youtube_import_once(
                     .to_string()
                     .replace(&format.url, "<signed media URL redacted>");
                 eprintln!("[youtube] itag={:?} failed: {last_error}", format.itag);
-                let _ = fs::remove_file(&source_path);
+                let _ = fs::remove_file(&candidate_path);
             }
         }
     }
-    if !source_path.is_file() {
+    let Some(source_path) = downloaded_source.filter(|path| path.is_file()) else {
         return Err(format!("Could not download YouTube audio: {last_error}").into());
-    }
+    };
 
     let thumbnail_path = match video.thumbnails.first() {
         Some(thumbnail) => {
@@ -229,8 +239,45 @@ async fn prepare_youtube_import_once(
     })
 }
 
+fn is_trusted_thumbnail_url(url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    host == "ytimg.com"
+        || host.ends_with(".ytimg.com")
+        || host == "ggpht.com"
+        || host.ends_with(".ggpht.com")
+        || host == "googleusercontent.com"
+        || host.ends_with(".googleusercontent.com")
+        || host == "youtube.com"
+        || host.ends_with(".youtube.com")
+}
+
 async fn download_thumbnail(url: &str, destination: &PathBuf) -> Result<(), String> {
-    let response = reqwest::get(url).await.map_err(|error| error.to_string())?;
+    if !is_trusted_thumbnail_url(url) {
+        return Err("Untrusted thumbnail URL.".into());
+    }
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 3 || !is_trusted_thumbnail_url(attempt.url().as_str()) {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        }))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
     if !response.status().is_success() {
         return Err(format!("HTTP {}", response.status()));
     }
@@ -240,10 +287,29 @@ async fn download_thumbnail(url: &str, destination: &PathBuf) -> Result<(), Stri
     {
         return Err("Thumbnail exceeds the maximum supported size.".into());
     }
-    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
-    if bytes.len() as u64 > super::files::MAX_THUMBNAIL_BYTES {
-        return Err("Thumbnail exceeds the maximum supported size.".into());
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        if bytes.len().saturating_add(chunk.len()) as u64 > super::files::MAX_THUMBNAIL_BYTES {
+            return Err("Thumbnail exceeds the maximum supported size.".into());
+        }
+        bytes.extend_from_slice(&chunk);
     }
-    fs::write(destination, bytes).map_err(|error| error.to_string())?;
+    tokio::fs::write(destination, bytes)
+        .await
+        .map_err(|error| error.to_string())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_only_https_youtube_thumbnail_hosts() {
+        assert!(is_trusted_thumbnail_url("https://i.ytimg.com/vi/abc/hqdefault.jpg"));
+        assert!(is_trusted_thumbnail_url("https://yt3.ggpht.com/abc"));
+        assert!(!is_trusted_thumbnail_url("http://i.ytimg.com/vi/abc/hqdefault.jpg"));
+        assert!(!is_trusted_thumbnail_url("https://127.0.0.1/secret"));
+        assert!(!is_trusted_thumbnail_url("https://evil-ytimg.com/x.jpg"));
+    }
 }
