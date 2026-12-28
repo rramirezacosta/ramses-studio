@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { ModalDialog } from '../ui/ModalDialog'
 import { useTranslation } from '../../i18n'
 import { validateYouTubeUrl, type YouTubeUrlError } from '../../utils/youtubeUrl'
@@ -23,6 +22,11 @@ export function ImportDialog({ initialUrl, preparing, onImportLocal, onImportYou
   const [error, setError] = useState<YouTubeUrlError>()
   const [menu, setMenu] = useState<{ x: number; y: number } | undefined>()
   const [hasSelection, setHasSelection] = useState(false)
+
+  useEffect(() => {
+    setUrl(initialUrl)
+    setError(undefined)
+  }, [initialUrl])
 
   const updateUrl = (value: string) => {
     setUrl(value)
@@ -64,15 +68,19 @@ export function ImportDialog({ initialUrl, preparing, onImportLocal, onImportYou
       if (!menuRef.current?.contains(event.target as Node)) dismiss()
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dismiss()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        dismiss()
+      }
     }
     window.addEventListener('pointerdown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('scroll', dismiss, true)
     window.addEventListener('resize', dismiss)
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('scroll', dismiss, true)
       window.removeEventListener('resize', dismiss)
     }
@@ -133,69 +141,65 @@ export function ImportDialog({ initialUrl, preparing, onImportLocal, onImportYou
   }
 
   return (
-    <>
-      <ModalDialog onClose={onCancel} labelledBy="import-source-title">
-        <form ref={formRef} className="rename-dialog import-source-dialog" onSubmit={handleSubmit} noValidate>
-          <h2 id="import-source-title">{t('importAudio')}</h2>
-          <p>{t('importAudioDescription')}</p>
-          <button type="button" className="source-option" disabled={preparing} onClick={onImportLocal}>
-            {t('chooseLocalFile')}
-          </button>
-          <div className="source-option-divider">{t('or')}</div>
-          <label htmlFor="youtube-url">{t('youTubeLink')}</label>
-          <input
-            ref={inputRef}
-            id="youtube-url"
-            type="url"
-            value={url}
-            onChange={(event) => updateUrl(event.target.value)}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'youtube-url-error' : undefined}
-            placeholder="https://www.youtube.com/watch?v=..."
-            onContextMenu={handleContextMenu}
-            autoFocus
-            disabled={preparing}
-          />
-          {error && (
-            <small id="youtube-url-error" className="youtube-url-error" role="alert">
-              {t(error)}
-            </small>
-          )}
-          <div className="dialog-actions">
-            <button type="button" onClick={onCancel}>
-              {t('cancel')}
-            </button>
-            <button type="submit" className="primary-button" disabled={!url.trim() || preparing}>
-              {t('import')}
-            </button>
-          </div>
-        </form>
-      </ModalDialog>
-      {menu &&
-        createPortal(
-          <div
-            className="input-context-menu"
-            ref={menuRef}
-            style={{ left: menu.x, top: menu.y }}
-            role="menu"
-            aria-label={t('importAudio')}
-          >
-            <button type="button" role="menuitem" disabled={!hasSelection} onClick={() => executeCommand('cut')}>
-              {t('cut')}
-            </button>
-            <button type="button" role="menuitem" disabled={!hasSelection} onClick={() => executeCommand('copy')}>
-              {t('copy')}
-            </button>
-            <button type="button" role="menuitem" onClick={() => executeCommand('paste')}>
-              {t('paste')}
-            </button>
-            <div className="menu-separator" />
-            <button type="button" role="menuitem" onClick={() => executeCommand('selectAll')}>
-              {t('selectAll')}
-            </button>
-          </div>,
-          document.body,
+    <ModalDialog onClose={onCancel} labelledBy="import-source-title">
+      <form ref={formRef} className="rename-dialog import-source-dialog" onSubmit={handleSubmit} noValidate>
+        <h2 id="import-source-title">{t('importAudio')}</h2>
+        <p>{t('importAudioDescription')}</p>
+        <button type="button" className="source-option" disabled={preparing} onClick={onImportLocal}>
+          {t('chooseLocalFile')}
+        </button>
+        <div className="source-option-divider">{t('or')}</div>
+        <label htmlFor="youtube-url">{t('youTubeLink')}</label>
+        <input
+          ref={inputRef}
+          id="youtube-url"
+          type="url"
+          value={url}
+          onChange={(event) => updateUrl(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'youtube-url-error' : undefined}
+          placeholder="https://www.youtube.com/watch?v=..."
+          onContextMenu={handleContextMenu}
+          autoFocus
+          disabled={preparing}
+        />
+        {error && (
+          <small id="youtube-url-error" className="youtube-url-error" role="alert">
+            {t(error)}
+          </small>
         )}
-    </>
+        <div className="dialog-actions">
+          <button type="button" onClick={onCancel}>
+            {t('cancel')}
+          </button>
+          <button type="submit" className="primary-button" disabled={!url.trim() || preparing}>
+            {t('import')}
+          </button>
+        </div>
+      </form>
+      {menu && (
+        <div
+          className="input-context-menu"
+          ref={menuRef}
+          style={{ left: menu.x, top: menu.y }}
+          role="menu"
+          aria-label={t('importAudio')}
+        >
+          <button type="button" role="menuitem" disabled={!hasSelection} onClick={() => executeCommand('cut')}>
+            {t('cut')}
+          </button>
+          <button type="button" role="menuitem" disabled={!hasSelection} onClick={() => executeCommand('copy')}>
+            {t('copy')}
+          </button>
+          <button type="button" role="menuitem" onClick={() => executeCommand('paste')}>
+            {t('paste')}
+          </button>
+          <div className="menu-separator" />
+          <button type="button" role="menuitem" onClick={() => executeCommand('selectAll')}>
+            {t('selectAll')}
+          </button>
+        </div>
+      )}
+    </ModalDialog>
   )
 }

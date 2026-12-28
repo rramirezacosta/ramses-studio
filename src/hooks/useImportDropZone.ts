@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { validateYouTubeUrl } from '../utils/youtubeUrl'
 
 /** Window-wide file drop and YouTube URL paste, with handlers kept fresh without re-subscribing. */
 export function useImportDropZone(
@@ -38,6 +39,7 @@ export function useImportDropZone(
       event.preventDefault()
       dragCounter = 0
       setDragOver(false)
+      if (handlers.current.importing) return
       const file = event.dataTransfer.files[0]
       if (file) handlers.current.onDropFile(file)
     }
@@ -60,7 +62,7 @@ export function useImportDropZone(
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, [contenteditable="true"]')) return
       const text = event.clipboardData?.getData('text')?.trim()
-      if (text && /youtu\.?be/i.test(text)) handlers.current.onPasteUrl(text)
+      if (text && validateYouTubeUrl(text) === undefined) handlers.current.onPasteUrl(text)
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)

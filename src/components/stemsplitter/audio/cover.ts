@@ -35,8 +35,9 @@ async function toJpeg(bytes: Uint8Array, mimeType: string, signal?: AbortSignal)
   } catch {
     return null
   }
-  checkAborted(signal)
   try {
+    checkAborted(signal)
+    if (bitmap.width <= 0 || bitmap.height <= 0) return null
     const canvas = document.createElement('canvas')
     canvas.width = SIZE
     canvas.height = SIZE

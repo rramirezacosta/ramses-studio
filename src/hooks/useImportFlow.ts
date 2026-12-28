@@ -81,6 +81,30 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
     [closeDialog],
   )
 
+  // If another dialog replaces an active duplicate/modelDownload prompt (or
+  // closes it externally), settle any pending promise so importSong never hangs.
+  useEffect(() => {
+    const unsubscribe = useDialogStore.subscribe((state) => {
+      if (state.dialog?.kind !== 'duplicate' && duplicateResolveRef.current) {
+        const resolve = duplicateResolveRef.current
+        duplicateResolveRef.current = null
+        resolve(undefined)
+      }
+      if (state.dialog?.kind !== 'modelDownload' && modelDownloadResolveRef.current) {
+        const resolve = modelDownloadResolveRef.current
+        modelDownloadResolveRef.current = null
+        resolve(false)
+      }
+    })
+    return () => {
+      unsubscribe()
+      duplicateResolveRef.current?.(undefined)
+      duplicateResolveRef.current = null
+      modelDownloadResolveRef.current?.(false)
+      modelDownloadResolveRef.current = null
+    }
+  }, [])
+
   const approveModelDownload = useCallback(() => {
     // Keep the consent popup open so it can host the download progress bar.
     useDialogStore.getState().setModelProgress(0)
@@ -137,6 +161,7 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
       onPrepareError?: (reason: unknown) => boolean,
       source: 'local' | 'youtube' = 'local',
     ) => {
+      if (importAbortRef.current) return
       const controller = new AbortController()
       importAbortRef.current = controller
       activeImportSourceRef.current = source
@@ -158,6 +183,8 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
         closeDialog()
         // Re-importing an existing song gets a prompt: replace the old copy or keep both,
         // so a double import never silently creates surprise duplicates.
+        // On 'replace', we defer overwriting until persistSeparation succeeds so a
+        // cancelled or failed import never destroys the user's working song.
         let name = songNameFromSource(prepared.sourceName)
         if (library.hasName(name)) {
           useDialogStore.getState().open({ kind: 'duplicate', name, display: songDisplayName(name) })
@@ -165,36 +192,17 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
             duplicateResolveRef.current = resolve
           })
           if (!decision || controller.signal.aborted) return
-          if (decision === 'replace') await library.deleteSong(name)
-          else name = library.uniqueName(name)
+          if (decision === 'keep') name = library.uniqueName(name)
         }
         // The popup normally appears at startup; re-check here in case the model
         // was removed or the startup prompt was declined before importing.
         if (!(await ensureModelAvailable()) || controller.signal.aborted) return
         setImportStage(t('decodingAudio'))
-        const buffer = await window.api.readFileBuffer(prepared.sourceName)
-        const audio = await decodeAudio(buffer, controller.signal)
-        if (controller.signal.aborted) return
-        setImportStage(t('separatingStems'))
-        const separated = await window.api.separateStems(audio)
-        jobId = separated.jobId
-        if (controller.signal.aborted) return
-
-        setImportStage(t('encodingStems'))
-        const currentJobId = separated.jobId
-        const encodedEntries = await Promise.all(
-          separated.stems.map(async (stemName) => {
-            const wav = await window.api.takeStem(currentJobId, stemName as StemName)
-            const mp3 = await encodeMp3(wav, controller.signal)
-            return [stemName, mp3] as const
-          }),
-        )
-        const stems = Object.fromEntries(encodedEntries) as Record<StemName, Uint8Array>
-        if (controller.signal.aborted) return
-
+        let buffer: ArrayBuffer | null = await window.api.readFileBuffer(prepared.sourceName)
+        // Extract cover art before decoding so the raw input buffer can be
+        // released before separation and MP3 encoding begin.
         let cover: Uint8Array | null = null
         try {
-          // Prefer the downloaded YouTube thumbnail, then fall back to embedded media art.
           if (prepared.thumbnailPath) {
             const thumbnail = await window.api.readFileBuffer(prepared.thumbnailPath)
             cover = await createCoverArt(thumbnail, controller.signal)
@@ -203,6 +211,37 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
         } catch {
           cover = null
         }
+        if (controller.signal.aborted) return
+        let audio: Awaited<ReturnType<typeof decodeAudio>> | null = await decodeAudio(buffer, controller.signal)
+        buffer = null
+        if (controller.signal.aborted) return
+        setImportStage(t('separatingStems'))
+        const separated = await window.api.separateStems(audio)
+        audio = null
+        jobId = separated.jobId
+        if (controller.signal.aborted) return
+
+        setImportStage(t('encodingStems'))
+        const currentJobId = separated.jobId
+        // Encode stems with bounded concurrency (2 workers) instead of pulling
+        // all 6 uncompressed WAVs into renderer RAM simultaneously.
+        const encodedEntries: Array<readonly [string, Uint8Array]> = []
+        const queue = [...separated.stems]
+        const workerCount = Math.min(2, queue.length)
+        await Promise.all(
+          Array.from({ length: workerCount }, async () => {
+            while (queue.length > 0) {
+              if (controller.signal.aborted) return
+              const stemName = queue.shift()
+              if (!stemName) return
+              const wav = await window.api.takeStem(currentJobId, stemName as StemName)
+              if (controller.signal.aborted) return
+              const mp3 = await encodeMp3(wav, controller.signal)
+              encodedEntries.push([stemName, mp3] as const)
+            }
+          }),
+        )
+        const stems = Object.fromEntries(encodedEntries) as Record<StemName, Uint8Array>
         if (controller.signal.aborted) return
 
         setImportStage(t('savingSong'))
@@ -243,10 +282,11 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
     if (cancelling) return
     setCancelling(true)
     importAbortRef.current?.abort()
-    // If the consent dialog is open, dismiss it so importSong's await settles.
+    // Dismiss any pending consent or duplicate prompt so importSong's await settles.
+    resolveDuplicate(undefined)
     resolveModelDownload(false)
     void window.api.cancelImport?.()
-  }, [cancelling, resolveModelDownload])
+  }, [cancelling, resolveDuplicate, resolveModelDownload])
 
   const cancelImport = useCallback(() => {
     if (!importing || cancelling) return
@@ -259,6 +299,7 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
   }, [abortImport, cancelling, confirm, importing, t])
 
   const importLocalFile = useCallback(() => {
+    if (importAbortRef.current) return
     void importSong(() => window.api.prepareImport())
   }, [importSong])
 
@@ -273,7 +314,11 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
         () => window.api.prepareYouTubeImport(trimmed),
         (reason) => {
           validationError = youtubeUrlValidationError(reason)
-          if (validationError) return true
+          if (validationError) {
+            const message = t(validationError)
+            setImportFailure({ message, details: message, retryable: false })
+            return true
+          }
           // Close the dialog so the persistent import recovery panel is visible.
           closeDialog()
           return false
@@ -283,11 +328,12 @@ export function useImportFlow({ library, selectSong, setError, confirm, t, ramCh
       if (validationError) retryYouTubeUrlRef.current = undefined
       return validationError
     },
-    [closeDialog, importSong],
+    [closeDialog, importSong, t],
   )
 
   const importDroppedFile = useCallback(
     async (file: File) => {
+      if (importAbortRef.current) return
       try {
         const staged = await window.api.stageFileBuffer(file.name, new Uint8Array(await file.arrayBuffer()))
         await importSong(async () => ({ sourceName: staged }))
