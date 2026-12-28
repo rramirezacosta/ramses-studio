@@ -5,6 +5,8 @@ import {
   syncedSongNames,
   removeSongFromDrive,
   backupSongToDrive,
+  forceUploadSongToDrive,
+  forcePullSongFromDrive,
   downloadSongToLibrary,
   renameSongOnDrive,
   canEvictSong,
@@ -119,8 +121,21 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
 
   disconnect: async () => {
     if (!window.api) return
+    if (autoSyncTimer) {
+      clearTimeout(autoSyncTimer)
+      autoSyncTimer = undefined
+    }
     await window.api.driveDisconnect()
-    set({ connected: false, account: undefined, lastSyncedAt: undefined, error: undefined })
+    set({
+      connected: false,
+      account: undefined,
+      lastSyncedAt: undefined,
+      syncedNames: new Set(),
+      pendingChanges: 0,
+      songStatus: {},
+      conflicts: [],
+      error: undefined,
+    })
   },
 
   syncNow: async (_auto) => {
@@ -136,7 +151,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
         lastSyncedAt: Date.now(),
         syncedNames: result.syncedNames,
         conflicts: result.conflicts,
-        pendingChanges: 0,
+        pendingChanges: result.conflicts.length,
         songStatus: status,
       })
     } catch (reason) {
@@ -158,73 +173,110 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
 
   freeUpSpace: async (name) => {
     // Eviction works offline: the snapshot guarantees the Drive copy exists.
-    if (get().syncing || !(await canEvictSong(name))) return
-    await useLibraryStore.getState().evictSong(name)
+    if (get().syncing) return
+    set({ syncing: true })
+    try {
+      if (!(await canEvictSong(name))) return
+      await useLibraryStore.getState().evictSong(name)
+    } finally {
+      set({ syncing: false })
+    }
   },
 
   downloadSong: async (name, onProgress) => {
-    if (get().syncing || !get().connected) throw new Error('Google Drive is not connected.')
-    await downloadSongToLibrary(name, onProgress)
+    if (!get().connected) throw new Error('Google Drive is not connected.')
+    if (get().syncing) throw new Error('A Google Drive sync is already in progress.')
+    set({ syncing: true })
+    try {
+      await downloadSongToLibrary(name, onProgress)
+    } finally {
+      set({ syncing: false })
+    }
   },
 
   downloadAllSongs: async (onProgress) => {
-    if (get().syncing || !get().connected) throw new Error('Google Drive is not connected.')
-    const records = [...useLibraryStore.getState().records.values()].filter((record) => record.remoteOnly)
-    const total = records.length
-    let done = 0
-    for (const record of records) {
-      await downloadSongToLibrary(record.name, (percent) =>
-        onProgress?.(record.name, total ? (done + percent) / total : 1),
-      )
-      done += 1
-      onProgress?.(record.name, total ? done / total : 1)
+    if (!get().connected) throw new Error('Google Drive is not connected.')
+    if (get().syncing) throw new Error('A Google Drive sync is already in progress.')
+    set({ syncing: true })
+    try {
+      const records = [...useLibraryStore.getState().records.values()].filter((record) => record.remoteOnly)
+      const total = records.length
+      let done = 0
+      for (const record of records) {
+        await downloadSongToLibrary(record.name, (percent) =>
+          onProgress?.(record.name, total ? (done + percent) / total : 1),
+        )
+        done += 1
+        onProgress?.(record.name, total ? done / total : 1)
+      }
+    } finally {
+      set({ syncing: false })
     }
   },
 
   freeUpOldest: async (keep = 5) => {
-    const records = [...useLibraryStore.getState().records.values()]
-      .filter((record) => !record.remoteOnly)
-      .sort((a, b) => b.lastOpened - a.lastOpened)
-    const candidates = records.slice(keep)
-    let freed = 0
-    for (const record of candidates) {
-      if (!(await canEvictSong(record.name))) continue
-      for (const fileId of Object.values(record.stems)) {
-        if (!fileId) continue
-        const file = await getFile(fileId)
-        if (file) freed += file.size
+    if (get().syncing) return 0
+    set({ syncing: true })
+    try {
+      const records = [...useLibraryStore.getState().records.values()]
+        .filter((record) => !record.remoteOnly)
+        .sort((a, b) => b.lastOpened - a.lastOpened)
+      const candidates = records.slice(keep)
+      let freed = 0
+      for (const record of candidates) {
+        if (!(await canEvictSong(record.name))) continue
+        for (const fileId of Object.values(record.stems)) {
+          if (!fileId) continue
+          const file = await getFile(fileId)
+          if (file) freed += file.size
+        }
+        await useLibraryStore.getState().evictSong(record.name)
       }
-      await useLibraryStore.getState().evictSong(record.name)
+      return freed
+    } finally {
+      set({ syncing: false })
     }
-    return freed
   },
 
   renameRemoteSong: async (oldName, newName) => {
-    const synced = await renameSongOnDrive(oldName, newName)
-    await useLibraryStore.getState().renameSongName(oldName, newName)
-    set({ syncedNames: synced })
+    if (get().syncing) throw new Error('A Google Drive sync is already in progress.')
+    set({ syncing: true, error: undefined })
+    try {
+      const synced = await renameSongOnDrive(oldName, newName)
+      await useLibraryStore.getState().renameSongName(oldName, newName)
+      set({ syncedNames: synced })
+    } finally {
+      set({ syncing: false })
+    }
   },
 
   resolveConflict: async (name, choice) => {
+    if (get().syncing || !get().connected) {
+      set({ error: 'Cannot resolve conflict while Drive is offline or syncing.' })
+      return
+    }
     const library = useLibraryStore.getState()
+    set({ syncing: true, error: undefined })
     try {
       if (choice === 'local') {
-        await removeSongFromDrive(name)
-        const synced = await backupSongToDrive(name)
+        const synced = await forceUploadSongToDrive(name)
         set({ syncedNames: synced, conflicts: get().conflicts.filter((item) => item !== name) })
       } else if (choice === 'remote') {
-        await library.deleteSongLocal(name)
-        await get().syncNow()
-        set({ conflicts: get().conflicts.filter((item) => item !== name) })
+        const synced = await forcePullSongFromDrive(name)
+        set({ syncedNames: synced, conflicts: get().conflicts.filter((item) => item !== name) })
       } else {
         const newName = library.uniqueName(`${name}-local`)
         await library.renameSongName(name, newName)
         await clearTombstone(name)
-        await get().syncNow()
-        set({ conflicts: get().conflicts.filter((item) => item !== name) })
+        await forcePullSongFromDrive(name)
+        const synced = await backupSongToDrive(newName)
+        set({ syncedNames: synced, conflicts: get().conflicts.filter((item) => item !== name) })
       }
+      set({ pendingChanges: get().conflicts.length, lastSyncedAt: Date.now() })
     } catch (reason) {
       set({ error: errorMessage(reason, String(reason)) })
+    } finally {
+      set({ syncing: false })
     }
   },
 

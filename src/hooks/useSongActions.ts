@@ -78,6 +78,7 @@ export function useSongActions({
           await sync.renameRemoteSong(song.name, newName)
         } else {
           await library.renameSongName(song.name, newName)
+          useSyncStore.getState().scheduleSync()
         }
         await renamePracticeState(song.name, newName)
         if (activeSong === song.name) setActiveSong(newName)
@@ -96,8 +97,9 @@ export function useSongActions({
         action: async () => {
           try {
             await library.deleteSong(song.name)
-            void deletePracticeState(song.name)
+            await deletePracticeState(song.name)
             if (activeSong === song.name) clearActive()
+            useSyncStore.getState().scheduleSync()
           } catch (reason) {
             setError(
               t('deleteSongFailed', { name: song.name, message: errorMessage(reason, t('unknownDeletionError')) }),
@@ -116,19 +118,27 @@ export function useSongActions({
         title: t('deleteSongTitle'),
         body: t('deleteSongsBody', { count: songsToDelete.length }),
         action: async () => {
+          let currentSongName = songsToDelete[0]?.name ?? ''
+          let deletedActive = false
+          let deletedAny = false
           try {
             for (const song of songsToDelete) {
+              currentSongName = song.name
               await library.deleteSong(song.name)
-              void deletePracticeState(song.name)
+              await deletePracticeState(song.name)
+              deletedAny = true
+              if (song.name === activeSong) deletedActive = true
             }
-            if (songsToDelete.some((song) => song.name === activeSong)) clearActive()
           } catch (reason) {
             setError(
               t('deleteSongFailed', {
-                name: songsToDelete[0]?.name ?? '',
+                name: currentSongName,
                 message: errorMessage(reason, t('unknownDeletionError')),
               }),
             )
+          } finally {
+            if (deletedActive) clearActive()
+            if (deletedAny) useSyncStore.getState().scheduleSync()
           }
         },
       })
@@ -136,23 +146,28 @@ export function useSongActions({
     [activeSong, clearActive, confirm, library, setError, t],
   )
 
-  const bulkSyncSongs = useCallback(
-    (songsToSync: Song[]) => {
-      songsToSync.forEach((song) => {
-        if (!song.remoteOnly && !sync.syncedNames.has(song.name)) void sync.backupSong(song.name)
-      })
-    },
-    [sync],
-  )
+  const bulkSyncSongs = useCallback((songsToSync: Song[]) => {
+    void (async () => {
+      for (const song of songsToSync) {
+        const state = useSyncStore.getState()
+        if (!state.connected) break
+        if (!song.remoteOnly && !state.syncedNames.has(song.name)) {
+          await state.backupSong(song.name)
+        }
+      }
+    })()
+  }, [])
 
-  const bulkEvictSongs = useCallback(
-    (songsToEvict: Song[]) => {
-      songsToEvict.forEach((song) => {
-        if (!song.remoteOnly && sync.syncedNames.has(song.name)) void sync.freeUpSpace(song.name)
-      })
-    },
-    [sync],
-  )
+  const bulkEvictSongs = useCallback((songsToEvict: Song[]) => {
+    void (async () => {
+      for (const song of songsToEvict) {
+        const state = useSyncStore.getState()
+        if (!song.remoteOnly && state.syncedNames.has(song.name)) {
+          await state.freeUpSpace(song.name)
+        }
+      }
+    })()
+  }, [])
 
   const downloadAllRemote = useCallback(() => {
     if (!sync.connected) {
