@@ -18,7 +18,7 @@ export function RenameDialog({ song, onSave, onCancel }: RenameDialogProps) {
   const [title, setTitle] = useState(parts.title)
 
   return (
-    <ModalDialog onClose={onCancel} labelledBy="rename-title">
+    <ModalDialog onClose={onCancel} labelledBy="rename-dialog-title">
       <form
         className="rename-dialog no-close-dialog"
         onSubmit={(event) => {
@@ -27,7 +27,7 @@ export function RenameDialog({ song, onSave, onCancel }: RenameDialogProps) {
         }}
       >
         <div className="dialog-header">
-          <h2 id="rename-title">{t('renameSong')}</h2>
+          <h2 id="rename-dialog-title">{t('renameSong')}</h2>
         </div>
         <label htmlFor="rename-artist">{t('artistName')}</label>
         <input id="rename-artist" value={artist} onChange={(event) => setArtist(event.target.value)} autoFocus />

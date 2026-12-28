@@ -25,11 +25,18 @@ export const TitleBar = memo(function TitleBar({ onOpenSettings, onOpenAbout, dr
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
-    void window.api.getWindowButtonLayout().then(setLayout)
+    if (typeof window.api?.getWindowButtonLayout !== 'function') return
+    void window.api
+      .getWindowButtonLayout()
+      .then(setLayout)
+      .catch(() => undefined)
   }, [])
 
   const toggleMaximize = () => {
-    void window.api.toggleWindowMaximize().then(setMaximized)
+    void window.api
+      ?.toggleWindowMaximize?.()
+      .then(setMaximized)
+      .catch(() => undefined)
   }
 
   const renderButton = (button: WindowButton) => {
@@ -38,7 +45,7 @@ export const TitleBar = memo(function TitleBar({ onOpenSettings, onOpenAbout, dr
         label: t('minimize'),
         icon: <Minus size={16} />,
         action: () => {
-          void window.api.minimizeWindow()
+          void window.api?.minimizeWindow?.().catch(() => undefined)
         },
       },
       maximize: {
@@ -50,7 +57,7 @@ export const TitleBar = memo(function TitleBar({ onOpenSettings, onOpenAbout, dr
         label: t('close'),
         icon: <X size={17} />,
         action: () => {
-          void window.api.closeWindow()
+          void window.api?.closeWindow?.().catch(() => undefined)
         },
       },
     }[button]

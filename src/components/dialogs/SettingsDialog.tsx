@@ -180,7 +180,7 @@ export function SettingsDialog({ storage, theme, onThemeChange, onConnectDrive, 
           style={{ animationDelay: '0.2s' }}
         >
           <span className="settings-section-label">{t('storage')}</span>
-          {storage && storage.usage / storage.quota >= 0.8 && (
+          {storage && storage.quota > 0 && storage.usage / storage.quota >= 0.8 && (
             <small className="storage-warning" role="alert">
               {t('storageWarning', {
                 percent: Math.round((storage.usage / storage.quota) * 100),
@@ -189,11 +189,19 @@ export function SettingsDialog({ storage, theme, onThemeChange, onConnectDrive, 
           )}
           {storage ? (
             (() => {
-              const storagePercent = Math.min(100, (storage.usage / storage.quota) * 100)
+              const storagePercent =
+                storage.quota > 0 ? Math.max(0, Math.min(100, (storage.usage / storage.quota) * 100)) : 0
               const storageLevel = storagePercent >= 80 ? 'high' : storagePercent >= 50 ? 'medium' : 'low'
               return (
                 <>
-                  <div className="storage-bar">
+                  <div
+                    className="storage-bar"
+                    role="progressbar"
+                    aria-label={t('storage')}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(storagePercent)}
+                  >
                     <div
                       className={`storage-bar-fill ${storageLevel}`}
                       style={{
