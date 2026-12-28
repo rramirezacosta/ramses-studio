@@ -10,6 +10,8 @@ import {
   downloadSongToLibrary,
   renameSongOnDrive,
   canEvictSong,
+  resetSyncState,
+  ensureSyncAccount,
 } from '../sync/sync'
 import { useLibraryStore } from './useLibraryStore'
 import { getFile } from '../db/db'
@@ -72,6 +74,8 @@ interface SyncStore {
 const AUTO_SYNC_DELAY_MS = 3000
 
 let autoSyncTimer: ReturnType<typeof setTimeout> | undefined
+/** Bumped on disconnect so in-flight sync completions cannot touch the reset store. */
+let syncGeneration = 0
 
 export const useSyncStore = create<SyncStore>((set, get) => ({
   connected: false,
@@ -88,6 +92,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     if (!window.api) return
     const status = await window.api.driveStatus().catch(() => undefined)
     if (!status?.connected) return
+    await ensureSyncAccount(status.account).catch(() => false)
     set({ connected: true, ...(status.account ? { account: status.account } : {}) })
     set({ lastSyncedAt: await lastSyncedAt().catch(() => undefined) })
     // Songs backed up before this session still show their Drive badge.
@@ -109,6 +114,16 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ error: undefined })
     try {
       const status = await window.api.driveConnect()
+      const accountChanged = await ensureSyncAccount(status.account)
+      if (accountChanged) {
+        set({
+          lastSyncedAt: undefined,
+          syncedNames: new Set(),
+          pendingChanges: 0,
+          songStatus: {},
+          conflicts: [],
+        })
+      }
       set({ connected: true, ...(status.account ? { account: status.account } : {}) })
       // A fresh connection syncs immediately.
       await get().syncNow()
@@ -126,9 +141,12 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       autoSyncTimer = undefined
     }
     await window.api.driveDisconnect()
+    syncGeneration += 1
+    await resetSyncState()
     set({
       connected: false,
       account: undefined,
+      syncing: false,
       lastSyncedAt: undefined,
       syncedNames: new Set(),
       pendingChanges: 0,
@@ -140,9 +158,11 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
 
   syncNow: async (_auto) => {
     if (get().syncing || !get().connected) return
+    const generation = syncGeneration
     set({ syncing: true, error: undefined })
     try {
       const result = await syncLibrary()
+      if (generation !== syncGeneration) return
       const status = { ...get().songStatus }
       for (const name of result.syncedNames) status[name] = { status: 'synced', updatedAt: Date.now() }
       for (const name of result.conflicts)
@@ -155,9 +175,10 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
         songStatus: status,
       })
     } catch (reason) {
+      if (generation !== syncGeneration) return
       set({ error: errorMessage(reason, String(reason)) })
     } finally {
-      set({ syncing: false })
+      if (generation === syncGeneration) set({ syncing: false })
     }
   },
 
@@ -309,13 +330,16 @@ async function runSync(
   action: () => Promise<Set<string>>,
   _auto = false,
 ): Promise<void> {
+  const generation = syncGeneration
   set({ syncing: true, error: undefined })
   try {
     const syncedNames = await action()
+    if (generation !== syncGeneration) return
     set({ lastSyncedAt: Date.now(), syncedNames })
   } catch (reason) {
+    if (generation !== syncGeneration) return
     set({ error: errorMessage(reason, String(reason)) })
   } finally {
-    set({ syncing: false })
+    if (generation === syncGeneration) set({ syncing: false })
   }
 }

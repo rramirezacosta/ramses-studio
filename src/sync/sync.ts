@@ -1,7 +1,7 @@
-import { getFile, getKv, setKv, updateSong } from '../db/db'
+import { deleteKv, getFile, getKv, setKv, updateSong } from '../db/db'
 import type { RecordId, SongPayload, SongRecord } from '../db/types'
 import { useLibraryStore } from '../store/useLibraryStore'
-import { clearTombstonesUpTo, getPendingTombstones } from './tombstones'
+import { clearAllTombstones, clearTombstonesUpTo, getPendingTombstones } from './tombstones'
 
 /**
  * Two-way sync between the local IndexedDB library and the Google Drive
@@ -23,6 +23,51 @@ const HASH_CACHE_KEY = 'drive-sync-hashes'
 const LAST_SYNCED_KEY = 'drive-last-synced'
 /** Per-device slugs the user excluded from Drive backup ("Remove from Google Drive"). */
 const EXCLUDED_KEY = 'drive-sync-excluded'
+/** Google account the sync bookkeeping belongs to, so account changes start clean. */
+const ACCOUNT_KEY = 'drive-sync-account'
+
+/**
+ * Incremented whenever all sync state is reset (disconnect / account change).
+ * Operations capture it at start and refuse to write bookkeeping after a reset.
+ */
+let syncEpoch = 0
+
+function assertSyncNotReset(epoch: number): void {
+  if (epoch !== syncEpoch) throw new Error('Google Drive was disconnected during sync.')
+}
+
+/**
+ * Drop every sync bookkeeping value from IndexedDB so snapshots, hash caches,
+ * exclusions and pending tombstones never leak across accounts or stale
+ * reconnections.
+ */
+export async function resetSyncState(): Promise<void> {
+  syncEpoch += 1
+  await Promise.all([
+    deleteKv(MANIFEST_SNAPSHOT_KEY),
+    deleteKv(MANIFEST_FILE_ID_KEY),
+    deleteKv(HASH_CACHE_KEY),
+    deleteKv(LAST_SYNCED_KEY),
+    deleteKv(EXCLUDED_KEY),
+    deleteKv(ACCOUNT_KEY),
+  ])
+  await clearAllTombstones()
+}
+
+/**
+ * Bind the sync bookkeeping to the connected Google account. Connecting a
+ * different account resets the previous account's snapshot, exclusions and
+ * pending tombstones; a legacy state without an account key is adopted as-is.
+ */
+export async function ensureSyncAccount(account?: string): Promise<boolean> {
+  if (!account) return false
+  const stored = await getKv<string>(ACCOUNT_KEY)
+  if (stored === account) return false
+  const changed = Boolean(stored)
+  if (changed) await resetSyncState()
+  await setKv(ACCOUNT_KEY, account)
+  return changed
+}
 
 /** Drive file entry inside the manifest. */
 export interface ManifestFile {
@@ -272,13 +317,27 @@ async function reconcileFile(options: {
   if (remote.sha256 === sha) return { file: remote }
   // Locally unchanged since the snapshot: the remote changed → re-pull.
   if (snapshot?.sha256 === sha) return { file: remote, repull: true }
-  // Both sides diverged since the snapshot: surface a conflict instead of silently overwriting.
-  if (snapshot?.sha256 && snapshot.sha256 !== remote.sha256 && snapshot.sha256 !== sha && remote.sha256 !== sha) {
-    return { file: remote, conflict: true }
-  }
-  // Local changed (first sync or remote unchanged): upload local version.
+  // The remote moved away from the snapshot while the local copy also differs
+  // (including first contact with no baseline): surface a conflict instead of
+  // silently overwriting either side.
+  if (snapshot?.sha256 !== remote.sha256) return { file: remote, conflict: true }
+  // Remote unchanged since the snapshot: upload the local change.
   const bytes = await local.loadBytes()
   return { file: await uploadFile(name, local.mime, bytes, sha, remote.fileId) }
+}
+
+/** True when both sides diverged from the snapshot (or no snapshot exists and they differ). */
+async function fileConflict(
+  local: LocalFile | undefined,
+  remote: ManifestFile | undefined,
+  snapshot: ManifestFile | undefined,
+  localSha?: string,
+): Promise<boolean> {
+  if (!local || !remote) return false
+  const sha = localSha ?? (await hashLocalFile(local))
+  if (remote.sha256 === sha) return false
+  if (snapshot?.sha256 === sha) return false
+  return snapshot?.sha256 !== remote.sha256
 }
 
 /**
@@ -409,21 +468,65 @@ async function reconcileSong(
     return { name: record.name, json: jsonResult.file, stems: { ...remoteStems }, ...(cover ? { cover } : {}) }
   }
 
+  const payload = songPayload(record)
+  const jsonBytes = encodeJson(payload)
+  const localJson = inMemoryJsonFile(jsonBytes)
+  const localJsonSha = await hashLocalFile(localJson)
+
+  const localFiles = new Map<RecordId, LocalFile | undefined>()
+  const loadLocal = async (fileId: RecordId): Promise<LocalFile | undefined> => {
+    if (localFiles.has(fileId)) return localFiles.get(fileId)
+    const local = await getLocalFile(fileId)
+    localFiles.set(fileId, local)
+    return local
+  }
+  const stemHashes = new Map<string, string | undefined>()
+  for (const [stemName, fileId] of Object.entries(record.stems)) {
+    if (fileId === null) continue
+    const local = await loadLocal(fileId)
+    stemHashes.set(stemName, local ? await hashLocalFile(local) : undefined)
+  }
+  const coverLocal = record.coverFileId ? await loadLocal(record.coverFileId) : undefined
+  const coverSha = coverLocal ? await hashLocalFile(coverLocal) : undefined
+
+  // Preflight every file before mutating Drive so a conflict on one file never
+  // leaves earlier uploads/deletes applied while the snapshot stays behind.
+  for (const [stemName, fileId] of Object.entries(record.stems)) {
+    if (fileId === null) continue
+    if (
+      await fileConflict(
+        localFiles.get(fileId),
+        remoteStems[stemName],
+        snapshotStems[stemName],
+        stemHashes.get(stemName),
+      )
+    ) {
+      conflicts?.push(record.name)
+      return entry
+    }
+  }
+  if (await fileConflict(coverLocal, entry.cover, snapshotSong?.cover, coverSha)) {
+    conflicts?.push(record.name)
+    return entry
+  }
+  if (await fileConflict(localJson, entry.json, snapshotSong?.json, localJsonSha)) {
+    conflicts?.push(record.name)
+    return entry
+  }
+
   const stems: Record<string, ManifestFile> = {}
   const removedRemote: string[] = []
   let repull = false
-  let conflict = false
 
   for (const [stemName, fileId] of Object.entries(record.stems)) {
     if (fileId === null) continue
-    const local = await getLocalFile(fileId)
     const result = await reconcileFile({
       name: stemFileName(record.name, stemName),
-      local,
+      local: localFiles.get(fileId),
       remote: remoteStems[stemName],
       snapshot: snapshotStems[stemName],
+      localSha: stemHashes.get(stemName),
     })
-    if (result.conflict) conflict = true
     if (result.repull) repull = true
     stems[stemName] = result.file
   }
@@ -434,23 +537,17 @@ async function reconcileSong(
 
   let cover: ManifestFile | undefined
   if (record.coverFileId) {
-    const local = await getLocalFile(record.coverFileId)
     const result = await reconcileFile({
       name: coverFileName(record.name),
-      local,
+      local: coverLocal,
       remote: entry.cover,
       snapshot: snapshotSong?.cover,
+      localSha: coverSha,
     })
-    if (result.conflict) conflict = true
     if (result.repull) repull = true
     cover = result.file
   } else if (entry.cover) {
     removedRemote.push(entry.cover.fileId)
-  }
-
-  if (conflict) {
-    conflicts?.push(record.name)
-    return entry
   }
 
   if (repull) {
@@ -462,13 +559,12 @@ async function reconcileSong(
   }
 
   // Song metadata: regenerate locally, reconcile like any other file.
-  const payload = songPayload(record)
-  const jsonBytes = encodeJson(payload)
   const jsonResult = await reconcileFile({
     name: songJsonName(record.name),
-    local: inMemoryJsonFile(jsonBytes),
+    local: localJson,
     remote: entry.json,
     snapshot: snapshotSong?.json,
+    localSha: localJsonSha,
   })
   if (jsonResult.conflict) {
     conflicts?.push(record.name)
@@ -522,11 +618,35 @@ async function deleteSongRemotely(manifest: Manifest, entry: ManifestSong): Prom
   return { ...manifest, songs }
 }
 
+/**
+ * Build the next local snapshot by applying only the songs a single-song
+ * operation touched to the previous snapshot. Untouched entries keep their
+ * old baseline so an unrelated operation cannot advance a conflicted song.
+ */
+async function mergeSnapshot(manifest: Manifest, touched: Record<string, ManifestSong | null>): Promise<Manifest> {
+  const previous = (await getKv<Manifest>(MANIFEST_SNAPSHOT_KEY)) ?? EMPTY_MANIFEST
+  const songs: Record<string, ManifestSong> = Object.create(null)
+  for (const [slug, entry] of Object.entries(previous.songs ?? {})) {
+    if (!Object.prototype.hasOwnProperty.call(touched, slug)) songs[slug] = entry
+  }
+  for (const [slug, entry] of Object.entries(touched)) {
+    if (entry) songs[slug] = entry
+  }
+  return { version: MANIFEST_VERSION, songs, tombstones: { ...manifest.tombstones } }
+}
+
 /** Upload the manifest back to Drive and refresh the local snapshot. */
-async function persistManifest(manifest: Manifest, manifestFileId?: string): Promise<Set<string>> {
+async function persistManifest(
+  manifest: Manifest,
+  manifestFileId?: string,
+  snapshot: Manifest = manifest,
+  epoch: number = syncEpoch,
+): Promise<Set<string>> {
+  assertSyncNotReset(epoch)
   const bytes = encodeJson(manifest)
   const uploaded = await uploadFile(MANIFEST_NAME, 'application/json', bytes, await sha256Hex(bytes), manifestFileId)
-  await setKv(MANIFEST_SNAPSHOT_KEY, manifest)
+  assertSyncNotReset(epoch)
+  await setKv(MANIFEST_SNAPSHOT_KEY, snapshot)
   await setKv(MANIFEST_FILE_ID_KEY, uploaded.fileId)
   return new Set(Object.keys(manifest.songs))
 }
@@ -565,6 +685,7 @@ async function loadRemoteManifest(): Promise<{ manifest: Manifest; manifestFileI
  * future syncs stop backing it up from this device. Returns the synced set.
  */
 export async function removeSongFromDrive(slug: string): Promise<Set<string>> {
+  const epoch = syncEpoch
   const record = useLibraryStore.getState().records.get(slug)
   if (record?.remoteOnly) throw new Error(`Download "${slug}" before removing its backup: it has no local copy.`)
   const excluded = await excludedSlugs()
@@ -574,7 +695,8 @@ export async function removeSongFromDrive(slug: string): Promise<Set<string>> {
   const { manifest, manifestFileId } = await loadRemoteManifest()
   const entry = manifest.songs[slug]
   if (!entry) return new Set(Object.keys(manifest.songs))
-  return persistManifest(await deleteSongRemotely(manifest, entry), manifestFileId)
+  const nextManifest = await deleteSongRemotely(manifest, entry)
+  return persistManifest(nextManifest, manifestFileId, await mergeSnapshot(nextManifest, { [slug]: null }), epoch)
 }
 
 /**
@@ -622,6 +744,7 @@ export async function canEvictSong(slug: string): Promise<boolean> {
  * retried call picks up the entry wherever the previous attempt left it.
  */
 export async function renameSongOnDrive(oldName: string, newName: string): Promise<Set<string>> {
+  const epoch = syncEpoch
   const library = useLibraryStore.getState()
   const record = library.records.get(oldName) ?? library.records.get(newName)
   if (!record) throw new Error(`"${oldName}" is not in the local library.`)
@@ -651,12 +774,25 @@ export async function renameSongOnDrive(oldName: string, newName: string): Promi
   delete songs[oldName]
   delete tombstones[newName]
   tombstones[oldName] = Date.now()
-  songs[newName] = { name: newName, json, stems: { ...base.stems }, ...(base.cover ? { cover: base.cover } : {}) }
-  return persistManifest({ ...manifest, songs, tombstones }, manifestFileId)
+  const nextEntry: ManifestSong = {
+    name: newName,
+    json,
+    stems: { ...base.stems },
+    ...(base.cover ? { cover: base.cover } : {}),
+  }
+  songs[newName] = nextEntry
+  const nextManifest = { ...manifest, songs, tombstones }
+  return persistManifest(
+    nextManifest,
+    manifestFileId,
+    await mergeSnapshot(nextManifest, { [oldName]: null, [newName]: nextEntry }),
+    epoch,
+  )
 }
 
 /** Force-upload the local copy of a song over any conflicting remote copy. */
 export async function forceUploadSongToDrive(slug: string): Promise<Set<string>> {
+  const epoch = syncEpoch
   const record = useLibraryStore.getState().records.get(slug)
   if (!record) throw new Error(`"${slug}" is not in the local library.`)
   if (record.remoteOnly) throw new Error(`Cannot keep local copy of "${slug}": stems are not downloaded.`)
@@ -670,9 +806,12 @@ export async function forceUploadSongToDrive(slug: string): Promise<Set<string>>
   const pushed = await pushSong(record)
   const tombstones = { ...manifest.tombstones }
   delete tombstones[slug]
+  const nextManifest = { ...manifest, tombstones, songs: { ...manifest.songs, [slug]: pushed } }
   const synced = await persistManifest(
-    { ...manifest, tombstones, songs: { ...manifest.songs, [slug]: pushed } },
+    nextManifest,
     manifestFileId,
+    await mergeSnapshot(nextManifest, { [slug]: pushed }),
+    epoch,
   )
   // Delete superseded remote blobs only after the new manifest commits.
   if (oldEntry) {
@@ -688,12 +827,15 @@ export async function forceUploadSongToDrive(slug: string): Promise<Set<string>>
 
 /** Force-pull the remote copy of a song, replacing the local copy atomically. */
 export async function forcePullSongFromDrive(slug: string): Promise<Set<string>> {
+  const epoch = syncEpoch
   const { manifest } = await loadRemoteManifest()
   const entry = manifest.songs[slug]
   if (!entry) throw new Error(`"${slug}" no longer exists on Google Drive.`)
   const local = useLibraryStore.getState().records.get(slug)
   await pullSong(slug, entry, !local?.remoteOnly)
-  await setKv(MANIFEST_SNAPSHOT_KEY, manifest)
+  const snapshot = await mergeSnapshot(manifest, { [slug]: entry })
+  assertSyncNotReset(epoch)
+  await setKv(MANIFEST_SNAPSHOT_KEY, snapshot)
   return new Set(Object.keys(manifest.songs))
 }
 
@@ -703,6 +845,7 @@ export async function forcePullSongFromDrive(slug: string): Promise<Set<string>>
  * deletion tombstone or per-device exclusion for it. Returns the synced set.
  */
 export async function backupSongToDrive(slug: string): Promise<Set<string>> {
+  const epoch = syncEpoch
   const record = useLibraryStore.getState().records.get(slug)
   if (!record) throw new Error(`"${slug}" is not in the local library.`)
 
@@ -722,11 +865,13 @@ export async function backupSongToDrive(slug: string): Promise<Set<string>> {
   if (conflicts.length > 0) {
     throw new Error(`Sync conflict detected for "${slug}". Run Sync now to resolve it.`)
   }
-  return persistManifest({ ...manifest, tombstones, songs: { ...manifest.songs, [slug]: song } }, manifestFileId)
+  const nextManifest = { ...manifest, tombstones, songs: { ...manifest.songs, [slug]: song } }
+  return persistManifest(nextManifest, manifestFileId, await mergeSnapshot(nextManifest, { [slug]: song }), epoch)
 }
 
 /** Run one full two-way sync. Throws on any failure; the caller owns state. Returns the synced song slugs. */
 export async function syncLibrary(): Promise<{ syncedNames: Set<string>; conflicts: string[] }> {
+  const epoch = syncEpoch
   const status = await window.api.driveStatus()
   if (!status.connected) throw new Error('Google Drive is not connected.')
 
@@ -810,6 +955,7 @@ export async function syncLibrary(): Promise<{ syncedNames: Set<string>; conflic
 
   // --- Manifest + bookkeeping ---
   const finalManifest: Manifest = { version: MANIFEST_VERSION, songs: { ...songs }, tombstones: { ...tombstones } }
+  assertSyncNotReset(epoch)
   const manifestBytes = encodeJson(finalManifest)
   const uploaded = await uploadFile(
     MANIFEST_NAME,
@@ -818,7 +964,21 @@ export async function syncLibrary(): Promise<{ syncedNames: Set<string>; conflic
     await sha256Hex(manifestBytes),
     manifestFile?.id,
   )
-  await setKv(MANIFEST_SNAPSHOT_KEY, finalManifest)
+  assertSyncNotReset(epoch)
+  // Conflicted songs keep their previous snapshot baseline (or none if they
+  // never had one) so the next sync still sees both sides diverged instead of
+  // treating the remote copy as the agreed baseline and overwriting it.
+  const conflicted = new Set(conflicts)
+  const snapshotSongs: Record<string, ManifestSong> = Object.create(null)
+  for (const [slug, entry] of Object.entries(finalManifest.songs)) {
+    if (!conflicted.has(slug)) {
+      snapshotSongs[slug] = entry
+      continue
+    }
+    const previous = snapshot.songs?.[slug]
+    if (previous) snapshotSongs[slug] = previous
+  }
+  await setKv(MANIFEST_SNAPSHOT_KEY, { ...finalManifest, songs: snapshotSongs })
   await setKv(MANIFEST_FILE_ID_KEY, uploaded.fileId)
   // Only clear tombstones that were included in this committed manifest,
   // preserving any deletion made by the user while the sync was in flight.
