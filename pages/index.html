@@ -53,7 +53,6 @@
           Ramses&thinsp;<span>Studio</span>
         </a>
         <div class="nav-links">
-          <a href="#preview">Preview</a>
           <a href="#practice">For Musicians</a>
           <a href="#features">Features</a>
           <a href="#download">Download</a>
@@ -109,11 +108,8 @@
             </span>
             <span id="download-label">Download latest release</span>
           </a>
-          <a class="btn btn-secondary" href="#preview">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="6 3 20 12 6 21 6 3" />
-            </svg>
-            Try interactive preview
+          <a class="btn btn-secondary" href="#download">
+            See all downloads
           </a>
         </div>
 
@@ -141,171 +137,16 @@
         </div>
       </header>
 
-      <!-- Interactive Studio Preview -->
+      <!-- Desktop Screenshot Showcase -->
       <section id="preview" class="showcase-section container">
-        <div class="showcase-toolbar">
-          <div class="view-tabs" role="tablist" aria-label="Preview mode">
-            <button
-              type="button"
-              class="view-tab"
-              role="tab"
-              id="tab-interactive"
-              aria-selected="true"
-              aria-controls="panel-interactive"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>
-              Interactive Mixer
-            </button>
-            <button
-              type="button"
-              class="view-tab"
-              role="tab"
-              id="tab-screenshot"
-              aria-selected="false"
-              aria-controls="panel-screenshot"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-              Desktop Screenshot
-            </button>
-          </div>
-
-          <div class="theme-picker" aria-label="Preview app theme">
-            <span>Theme:</span>
-            <div class="theme-swatches" role="group" aria-label="Studio themes">
-              <button type="button" class="theme-swatch" data-theme-choice="midnight" aria-pressed="true" title="Midnight" style="background: #a9a0ff"><span class="sr-only">Midnight theme</span></button>
-              <button type="button" class="theme-swatch" data-theme-choice="ocean" aria-pressed="false" title="Ocean" style="background: #55b2ff"><span class="sr-only">Ocean theme</span></button>
-              <button type="button" class="theme-swatch" data-theme-choice="ember" aria-pressed="false" title="Ember" style="background: #ff9e64"><span class="sr-only">Ember theme</span></button>
-              <button type="button" class="theme-swatch" data-theme-choice="aurora" aria-pressed="false" title="Aurora" style="background: #4fd88f"><span class="sr-only">Aurora theme</span></button>
-              <button type="button" class="theme-swatch" data-theme-choice="orchid" aria-pressed="false" title="Orchid" style="background: #f386d8"><span class="sr-only">Orchid theme</span></button>
-              <button type="button" class="theme-swatch" data-theme-choice="adwaita" aria-pressed="false" title="Adwaita" style="background: #3584e4"><span class="sr-only">Adwaita theme</span></button>
-            </div>
-          </div>
-        </div>
-
         <div class="studio-frame">
-          <!-- Interactive App Replica Panel -->
-          <div id="panel-interactive" class="app-shell-demo" role="tabpanel" aria-labelledby="tab-interactive">
-            <!-- Window Titlebar -->
-            <div class="demo-titlebar">
-              <div class="demo-win-controls" aria-hidden="true">
-                <span class="demo-win-btn">×</span>
-                <span class="demo-win-btn">−</span>
-              </div>
-              <div class="demo-titlebar-center">
-                <span class="demo-titlebar-name">RAMSES STUDIO</span>
-                <span class="demo-titlebar-version" id="demo-app-version">v2.1.0</span>
-              </div>
-              <div class="demo-win-controls demo-win-right" aria-hidden="true">
-                <span class="demo-win-btn">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                </span>
-              </div>
-            </div>
-
-            <!-- Main Two-Panel App Content -->
-            <div class="demo-app-content">
-              <!-- Sidebar -->
-              <aside class="demo-sidebar" aria-label="Demo song library">
-                <div class="demo-sidebar-brand">
-                  <strong>RAMSES</strong>
-                  <span>studio</span>
-                </div>
-                <div class="demo-sidebar-label">SONG LIBRARY</div>
-                <button type="button" class="demo-import-btn" id="demo-import-btn">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-                  Import Song
-                </button>
-
-                <ul class="demo-song-list" id="demo-song-list" role="listbox" aria-label="Practice songs">
-                  <!-- Populated by app.js -->
-                </ul>
-
-                <div class="demo-sidebar-search" aria-hidden="true">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                  <span>Search library</span>
-                </div>
-              </aside>
-
-              <!-- Workspace Panel -->
-              <div class="demo-workspace">
-                <div class="demo-timeline-header">
-                  <span class="demo-col-track">TRACK</span>
-                  <span class="demo-col-song" id="demo-active-song">MIDNIGHT GROOVE — SESSION DEMO</span>
-                  <span class="demo-drag-tip">Drag waveform to loop</span>
-                </div>
-
-                <div class="daw-tracks" id="daw-tracks">
-                  <!-- Populated by app.js with 6 authentic stem lanes -->
-                  <div class="timeline-overlay" aria-hidden="true">
-                    <div class="loop-region" id="loop-region"></div>
-                    <div class="playhead" id="playhead"></div>
-                  </div>
-                </div>
-
-                <!-- Transport Bar (matches TransportBar.tsx) -->
-                <div class="demo-transport">
-                  <div class="demo-transport-controls">
-                    <button type="button" class="demo-icon-btn" id="demo-stop-btn" title="Stop" aria-label="Stop">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
-                    </button>
-                    <button type="button" class="demo-play-btn" id="demo-play-btn" aria-pressed="false" title="Play / Pause" aria-label="Play or pause demo">
-                      <svg id="demo-play-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <polygon points="7 4 20 12 7 20 7 4" />
-                      </svg>
-                    </button>
-                    <button type="button" class="demo-icon-btn" id="demo-restart-btn" title="Return to start" aria-label="Return to start">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                    </button>
-                    <button type="button" class="demo-icon-btn demo-loop-btn active" id="demo-loop-btn" aria-pressed="true" title="Toggle loop" aria-label="Toggle loop">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
-                    </button>
-                  </div>
-
-                  <div class="demo-time-readout" id="demo-timecode">0:48 <span>/ 2:52</span></div>
-
-                  <div class="demo-loop-readout" id="demo-loop-readout">LOOP 0:48–1:46</div>
-
-                  <input
-                    class="demo-seek"
-                    id="demo-seek"
-                    type="range"
-                    min="0"
-                    max="1000"
-                    value="280"
-                    aria-label="Seek timeline"
-                  />
-
-                  <label class="demo-master-vol">
-                    MASTER
-                    <input
-                      id="demo-master-slider"
-                      type="range"
-                      min="0"
-                      max="100"
-                      value="80"
-                      aria-label="Master volume"
-                    />
-                  </label>
-
-                  <button type="button" class="demo-export-btn" id="demo-export-btn">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                    EXPORT MIX
-                  </button>
-                </div>
-              </div>
-            </div>
-            <div class="demo-toast" id="demo-toast" role="status" aria-live="polite" hidden></div>
-          </div>
-
-          <!-- Real App Screenshot Panel -->
-          <div id="panel-screenshot" class="screenshot-panel" role="tabpanel" aria-labelledby="tab-screenshot" hidden>
+          <div class="screenshot-panel">
             <img
               src="assets/screenshot.png"
               alt="Ramses Studio desktop application showing multi-stem waveforms, mute and solo controls, loop region, and song library"
-              loading="lazy"
             />
             <div class="screenshot-caption">
-              <span>Ramses Studio desktop timeline with waveform lanes, per-track mix controls, and loop selection.</span>
+              <span>DAW-style multi-stem timeline with per-track mute, solo, volume, pan, and drag-to-loop waveforms.</span>
               <span>Available in 10 languages &amp; 6 themes</span>
             </div>
           </div>
@@ -443,6 +284,17 @@
                 Orchid, and Adwaita themes — with built-in interface support for
                 10 languages.
               </p>
+            </div>
+            <div class="theme-picker" aria-label="Try studio themes">
+              <span>Try theme:</span>
+              <div class="theme-swatches" role="group" aria-label="Studio themes">
+                <button type="button" class="theme-swatch" data-theme-choice="midnight" aria-pressed="true" title="Midnight" style="background: #a9a0ff"><span class="sr-only">Midnight theme</span></button>
+                <button type="button" class="theme-swatch" data-theme-choice="ocean" aria-pressed="false" title="Ocean" style="background: #55b2ff"><span class="sr-only">Ocean theme</span></button>
+                <button type="button" class="theme-swatch" data-theme-choice="ember" aria-pressed="false" title="Ember" style="background: #ff9e64"><span class="sr-only">Ember theme</span></button>
+                <button type="button" class="theme-swatch" data-theme-choice="aurora" aria-pressed="false" title="Aurora" style="background: #4fd88f"><span class="sr-only">Aurora theme</span></button>
+                <button type="button" class="theme-swatch" data-theme-choice="orchid" aria-pressed="false" title="Orchid" style="background: #f386d8"><span class="sr-only">Orchid theme</span></button>
+                <button type="button" class="theme-swatch" data-theme-choice="adwaita" aria-pressed="false" title="Adwaita" style="background: #3584e4"><span class="sr-only">Adwaita theme</span></button>
+              </div>
             </div>
             <div class="lang-list" aria-label="Supported languages">
               <span>EN</span><span>ES</span><span>PT</span><span>FR</span><span>DE</span>

@@ -19,16 +19,11 @@ export default tseslint.config(
     files: ['pages/**/*.js'],
     languageOptions: {
       globals: {
-        window: 'readonly',
         document: 'readonly',
         navigator: 'readonly',
         fetch: 'readonly',
         sessionStorage: 'readonly',
         IntersectionObserver: 'readonly',
-        requestAnimationFrame: 'readonly',
-        cancelAnimationFrame: 'readonly',
-        clearInterval: 'readonly',
-        clearTimeout: 'readonly',
       },
     },
   },
