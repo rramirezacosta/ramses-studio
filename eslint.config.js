@@ -28,6 +28,7 @@ export default tseslint.config(
         requestAnimationFrame: 'readonly',
         cancelAnimationFrame: 'readonly',
         clearInterval: 'readonly',
+        clearTimeout: 'readonly',
       },
     },
   },

@@ -1,9 +1,13 @@
 /* ==========================================================================
    Ramses Studio — Landing Page Interactivity
-   - Interactive 6-stem DAW preview with opt-in Web Audio API synthesizer
+   - Faithful interactive Ramses Studio DAW replica:
+     * Sidebar song library switcher
+     * 6-stem crisp canvas waveforms (matches TrackLane.tsx palette)
+     * Working Mute, Solo, Volume, Stereo Pan, Master Volume, Stop, Restart
+     * Drag-on-waveform to set a custom loop region + click to seek
+     * Opt-in Web Audio API 6-stem practice groove
    - Live desktop theme switcher (6 built-in themes)
    - OS-aware download CTA & live GitHub Releases API resolution
-   - Scroll reveal observer
    ========================================================================== */
 
 (() => {
@@ -48,7 +52,7 @@
     })
   })
 
-  /* ---- 3. Preview view tabs (Interactive Mixer vs Screenshot) ---- */
+  /* ---- 3. Preview view tabs (Interactive App vs Desktop Screenshot) ---- */
   const tabs = [
     { tab: document.getElementById('tab-interactive'), panel: document.getElementById('panel-interactive') },
     { tab: document.getElementById('tab-screenshot'), panel: document.getElementById('panel-screenshot') },
@@ -62,42 +66,174 @@
         item.tab?.setAttribute('aria-selected', String(active))
         if (item.panel) item.panel.hidden = !active
       })
+      if (tab.id === 'tab-interactive') {
+        requestAnimationFrame(drawAllWaveforms)
+      }
     })
   })
 
-  /* ---- 4. Interactive 6-Stem DAW Preview ---- */
+  /* ---- 4. Faithful Ramses Studio Interactive DAW Replica ---- */
+  // Exact 6-stem waveform colors from src/components/daw/TrackLane.tsx
   const STEMS = [
-    { id: 'bass', label: 'Bass', color: 'var(--stem-bass)', seed: 11, vol: 0.85 },
-    { id: 'drums', label: 'Drums', color: 'var(--stem-drums)', seed: 23, vol: 0.9 },
-    { id: 'guitar', label: 'Guitar', color: 'var(--stem-guitar)', seed: 37, vol: 0.8 },
-    { id: 'piano', label: 'Piano', color: 'var(--stem-piano)', seed: 53, vol: 0.72 },
-    { id: 'vocals', label: 'Vocals', color: 'var(--stem-vocals)', seed: 71, vol: 0.82 },
-    { id: 'other', label: 'Other', color: 'var(--stem-other)', seed: 89, vol: 0.65 },
+    {
+      id: 'bass',
+      label: 'Bass',
+      color: '#7dd3fc',
+      seed: 11,
+      vol: 0.85,
+      icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    },
+    {
+      id: 'drums',
+      label: 'Drums',
+      color: '#c4b5fd',
+      seed: 23,
+      vol: 0.9,
+      icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9"/><path d="M9 13v6"/><path d="M15 13v6"/></svg>',
+    },
+    {
+      id: 'guitar',
+      label: 'Guitar',
+      color: '#f9a8d4',
+      seed: 37,
+      vol: 0.82,
+      icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14.5 9.5 6-6"/><path d="M18 3h3v3"/><path d="M9.5 14.5 6 18"/><circle cx="8" cy="16" r="5"/></svg>',
+    },
+    {
+      id: 'other',
+      label: 'Other',
+      color: '#86efac',
+      seed: 89,
+      vol: 0.65,
+      icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h3l2-6 4 12 3-8 2 2h6"/></svg>',
+    },
+    {
+      id: 'vocals',
+      label: 'Vocals',
+      color: '#fcd34d',
+      seed: 71,
+      vol: 0.8,
+      icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/></svg>',
+    },
+    {
+      id: 'piano',
+      label: 'Piano',
+      color: '#fb923c',
+      seed: 53,
+      vol: 0.72,
+      icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v9"/><path d="M11 4v9"/><path d="M15 4v9"/><path d="M19 13H3"/></svg>',
+    },
+  ]
+
+  const DEMO_SONGS = [
+    {
+      id: 'midnight',
+      title: 'Midnight Groove',
+      artist: 'Session Demo',
+      header: 'SESSION DEMO — MIDNIGHT GROOVE',
+      durationSec: 172,
+      bpm: 112,
+      seedOffset: 0,
+      coverBg: 'linear-gradient(135deg, #7c5cff, #38bdf8)',
+      initials: 'MG',
+      bass: [73.42, 0, 73.42, 87.31, 98.0, 0, 87.31, 0, 65.41, 0, 65.41, 73.42, 82.41, 0, 73.42, 0],
+      guitar: [0, 293.66, 0, 349.23, 0, 440.0, 0, 349.23, 0, 261.63, 0, 329.63, 0, 392.0, 0, 329.63],
+      vocals: [587.33, 0, 0, 523.25, 440.0, 0, 523.25, 0, 587.33, 0, 659.25, 0, 587.33, 0, 440.0, 0],
+    },
+    {
+      id: 'velvet',
+      title: 'Velvet Haze',
+      artist: 'Studio Jam',
+      header: 'STUDIO JAM — VELVET HAZE',
+      durationSec: 214,
+      bpm: 104,
+      seedOffset: 17,
+      coverBg: 'linear-gradient(135deg, #ec4899, #f59e0b)',
+      initials: 'VH',
+      bass: [82.41, 0, 82.41, 98.0, 110.0, 0, 98.0, 82.41, 73.42, 0, 73.42, 82.41, 98.0, 0, 82.41, 0],
+      guitar: [0, 329.63, 392.0, 0, 493.88, 0, 392.0, 0, 0, 293.66, 329.63, 0, 392.0, 0, 329.63, 0],
+      vocals: [659.25, 0, 587.33, 0, 493.88, 0, 587.33, 0, 659.25, 0, 783.99, 0, 659.25, 0, 493.88, 0],
+    },
+    {
+      id: 'neon',
+      title: 'Neon Drive',
+      artist: 'Rehearsal Take',
+      header: 'REHEARSAL TAKE — NEON DRIVE',
+      durationSec: 196,
+      bpm: 120,
+      seedOffset: 41,
+      coverBg: 'linear-gradient(135deg, #10b981, #06b6d4)',
+      initials: 'ND',
+      bass: [65.41, 65.41, 0, 73.42, 82.41, 0, 98.0, 0, 55.0, 55.0, 0, 65.41, 73.42, 0, 65.41, 0],
+      guitar: [0, 261.63, 0, 329.63, 0, 392.0, 0, 329.63, 0, 220.0, 0, 261.63, 0, 329.63, 0, 261.63],
+      vocals: [523.25, 0, 0, 493.88, 392.0, 0, 440.0, 0, 523.25, 0, 587.33, 0, 523.25, 0, 392.0, 0],
+    },
+    {
+      id: 'amber',
+      title: 'Amber Skies',
+      artist: 'Acoustic Trio',
+      header: 'ACOUSTIC TRIO — AMBER SKIES',
+      durationSec: 185,
+      bpm: 96,
+      seedOffset: 63,
+      coverBg: 'linear-gradient(135deg, #f97316, #a855f7)',
+      initials: 'AS',
+      bass: [110.0, 0, 0, 98.0, 82.41, 0, 98.0, 0, 87.31, 0, 0, 82.41, 73.42, 0, 82.41, 0],
+      guitar: [0, 440.0, 0, 392.0, 0, 329.63, 0, 392.0, 0, 349.23, 0, 329.63, 0, 293.66, 0, 329.63],
+      vocals: [440.0, 0, 523.25, 0, 587.33, 0, 523.25, 0, 440.0, 0, 392.0, 0, 440.0, 0, 329.63, 0],
+    },
   ]
 
   const state = {
+    songIndex: 0,
     playing: false,
     loop: true,
-    progress: 0.28, // 0..1 across the timeline
-    loopStart: 0.28,
-    loopEnd: 0.62,
-    durationSec: 172, // 2:52
+    progress: 0.36,
+    loopStart: 0.32,
+    loopEnd: 0.64,
+    masterVolume: 0.8,
     stems: Object.fromEntries(
-      STEMS.map((s) => [s.id, { muted: false, solo: false, volume: s.vol }]),
+      STEMS.map((s) => [s.id, { muted: false, solo: false, volume: s.vol, pan: 0 }]),
     ),
   }
 
+  const songListEl = document.getElementById('demo-song-list')
+  const activeSongEl = document.getElementById('demo-active-song')
   const tracksRoot = document.getElementById('daw-tracks')
   const playheadEl = document.getElementById('playhead')
   const loopRegionEl = document.getElementById('loop-region')
   const playBtn = document.getElementById('demo-play-btn')
   const playIcon = document.getElementById('demo-play-icon')
-  const playLabel = document.getElementById('demo-play-label')
+  const stopBtn = document.getElementById('demo-stop-btn')
+  const restartBtn = document.getElementById('demo-restart-btn')
   const loopBtn = document.getElementById('demo-loop-btn')
+  const loopReadoutEl = document.getElementById('demo-loop-readout')
   const timecodeEl = document.getElementById('demo-timecode')
+  const seekSlider = document.getElementById('demo-seek')
+  const masterSlider = document.getElementById('demo-master-slider')
+  const exportBtn = document.getElementById('demo-export-btn')
+  const importBtn = document.getElementById('demo-import-btn')
+  const toastEl = document.getElementById('demo-toast')
+
+  const canvases = new Map()
+  let toastTimer = null
+
+  function currentSong() {
+    return DEMO_SONGS[state.songIndex]
+  }
+
+  function showToast(msg) {
+    if (!toastEl) return
+    toastEl.textContent = msg
+    toastEl.hidden = false
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => {
+      toastEl.hidden = true
+    }, 2600)
+  }
 
   function pseudoRand(seed) {
-    let x = Math.sin(seed) * 10000
+    const x = Math.sin(seed) * 10000
     return x - Math.floor(x)
   }
 
@@ -115,6 +251,108 @@
     return `${m}:${String(s).padStart(2, '0')}`
   }
 
+  function renderSongList() {
+    if (!songListEl) return
+    songListEl.innerHTML = ''
+    DEMO_SONGS.forEach((song, idx) => {
+      const li = document.createElement('li')
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'demo-song-item'
+      btn.setAttribute('role', 'option')
+      btn.setAttribute('aria-selected', String(idx === state.songIndex))
+      btn.innerHTML = `
+        <span class="demo-song-cover" style="background: ${song.coverBg}" aria-hidden="true">${song.initials}</span>
+        <span class="demo-song-meta">
+          <b>${song.title}</b>
+          <small>${song.artist}</small>
+        </span>
+      `
+      btn.addEventListener('click', () => {
+        if (state.songIndex === idx) return
+        state.songIndex = idx
+        state.progress = state.loop ? state.loopStart : 0
+        renderSongList()
+        if (activeSongEl) activeSongEl.textContent = song.header
+        drawAllWaveforms()
+        updateLoopUI()
+        updatePlayheadUI()
+        if (state.playing) {
+          restartStepInterval()
+        }
+      })
+      li.appendChild(btn)
+      songListEl.appendChild(li)
+    })
+    if (activeSongEl) activeSongEl.textContent = currentSong().header
+  }
+
+  /* ---- Crisp Canvas Waveform Renderer (mirrors WaveformDisplay.tsx) ---- */
+  function drawWaveform(stem, canvas) {
+    const rect = canvas.getBoundingClientRect()
+    const w = Math.max(120, Math.floor(rect.width))
+    const h = Math.max(48, Math.floor(rect.height))
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr)
+      canvas.height = Math.floor(h * dpr)
+    }
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, w, h)
+
+    const midY = h / 2
+    const seedBase = (stem.seed + currentSong().seedOffset) * 13.7
+
+    // Center baseline (exact subtle horizontal line from desktop app)
+    ctx.strokeStyle = stem.color
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(0, midY)
+    ctx.lineTo(w, midY)
+    ctx.stroke()
+
+    // High-density symmetric vertical peaks
+    ctx.fillStyle = stem.color
+    ctx.globalAlpha = 0.92
+    const step = 2.5
+    const count = Math.floor(w / step)
+    for (let i = 0; i < count; i++) {
+      const t = i / count
+      // Musical phrase sections (intro silence, verse, chorus, breakdown, outro)
+      let env = 0.35 + 0.55 * Math.abs(Math.sin(t * Math.PI * 3.2 + stem.seed))
+      if (stem.id === 'other') {
+        env = t > 0.72 || (t > 0.25 && t < 0.38) ? 0.65 : 0.04
+      } else if (stem.id === 'vocals') {
+        env = t < 0.12 || t > 0.92 ? 0.03 : Math.sin(t * Math.PI * 5) > -0.2 ? 0.75 : 0.08
+      } else if (stem.id === 'bass') {
+        env = t < 0.06 ? 0.04 : 0.68 * (0.5 + 0.5 * Math.sin(t * Math.PI * 6))
+      } else if (stem.id === 'drums') {
+        env = t < 0.03 ? 0.1 : 0.85
+      }
+
+      const transient = pseudoRand(seedBase + i * 1.91)
+      const amp = Math.min(1, env * (0.25 + 0.85 * transient * transient))
+      const peakH = Math.max(1, amp * (h * 0.44))
+      if (peakH > 1.2) {
+        ctx.fillRect(i * step, midY - peakH, 1.5, peakH * 2)
+      }
+    }
+    ctx.globalAlpha = 1
+  }
+
+  function drawAllWaveforms() {
+    STEMS.forEach((stem) => {
+      const canvas = canvases.get(stem.id)
+      if (canvas) drawWaveform(stem, canvas)
+    })
+  }
+
+  /* ---- Render 6 authentic track lanes ---- */
   function renderTracks() {
     if (!tracksRoot) return
     const overlay = tracksRoot.querySelector('.timeline-overlay')
@@ -125,12 +363,15 @@
       row.dataset.stem = stem.id
       row.style.setProperty('--track-color', stem.color)
 
-      // Controls column
       const controls = document.createElement('div')
       controls.className = 'track-controls'
       controls.innerHTML = `
         <div class="track-head">
-          <span class="track-name"><i class="track-dot" aria-hidden="true"></i>${stem.label}</span>
+          <span class="track-name" title="${stem.label}">
+            <span class="track-grip" aria-hidden="true">⋮⋮</span>
+            <span class="track-stem-icon" aria-hidden="true">${stem.icon}</span>
+            ${stem.label}
+          </span>
           <div class="track-btns">
             <button type="button" class="ms-btn" data-role="mute" aria-pressed="false" aria-label="Mute ${stem.label}">M</button>
             <button type="button" class="ms-btn" data-role="solo" aria-pressed="false" aria-label="Solo ${stem.label}">S</button>
@@ -138,53 +379,81 @@
         </div>
         <div class="track-slider-row">
           <span>VOL</span>
-          <input class="track-slider" type="range" min="0" max="100" value="${Math.round(stem.vol * 100)}" aria-label="${stem.label} volume" />
+          <input class="track-slider" data-role="vol" type="range" min="0" max="100" value="${Math.round(stem.vol * 100)}" aria-label="${stem.label} volume" />
+        </div>
+        <div class="track-slider-row">
+          <span>PAN</span>
+          <input class="track-slider" data-role="pan" type="range" min="-100" max="100" value="0" aria-label="${stem.label} pan" />
         </div>
       `
 
-      // Waveform lane
       const lane = document.createElement('div')
       lane.className = 'track-lane'
-      const bars = document.createElement('div')
-      bars.className = 'wave-bars'
-      const barCount = 56
-      for (let i = 0; i < barCount; i++) {
-        const bar = document.createElement('span')
-        // Create musical phrasing envelopes per stem
-        const phrase = Math.sin((i / barCount) * Math.PI * (2 + (stem.seed % 3))) * 0.4 + 0.6
-        const noise = pseudoRand(stem.seed * 100 + i * 7.3)
-        const h = Math.max(12, Math.round((0.18 + phrase * noise * 0.82) * 100))
-        bar.style.height = `${h}%`
-        bars.appendChild(bar)
-      }
-      lane.appendChild(bars)
+      const canvas = document.createElement('canvas')
+      canvas.className = 'waveform-canvas'
+      lane.appendChild(canvas)
+      canvases.set(stem.id, canvas)
 
-      // Seek by clicking on waveform lane
-      lane.addEventListener('click', (e) => {
+      // Drag on waveform to create a loop range, or click to seek
+      let dragging = false
+      let dragAnchor = 0
+
+      const ratioFromEvent = (e) => {
         const rect = lane.getBoundingClientRect()
-        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
-        state.progress = ratio
-        updatePlayheadUI()
+        return Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
+      }
+
+      lane.addEventListener('pointerdown', (e) => {
+        dragging = true
+        dragAnchor = ratioFromEvent(e)
+        lane.setPointerCapture(e.pointerId)
       })
 
-      // Wire Mute / Solo / Volume
-      const muteBtn = controls.querySelector('[data-role="mute"]')
-      const soloBtn = controls.querySelector('[data-role="solo"]')
-      const slider = controls.querySelector('.track-slider')
+      lane.addEventListener('pointermove', (e) => {
+        if (!dragging) return
+        const cur = ratioFromEvent(e)
+        const min = Math.min(dragAnchor, cur)
+        const max = Math.max(dragAnchor, cur)
+        if (max - min > 0.03) {
+          state.loop = true
+          state.loopStart = min
+          state.loopEnd = max
+          updateLoopUI()
+        }
+      })
 
-      muteBtn?.addEventListener('click', () => {
+      lane.addEventListener('pointerup', (e) => {
+        if (!dragging) return
+        dragging = false
+        const cur = ratioFromEvent(e)
+        if (Math.abs(cur - dragAnchor) <= 0.015) {
+          state.progress = cur
+          updatePlayheadUI()
+        } else {
+          state.progress = state.loopStart
+          updatePlayheadUI()
+        }
+      })
+
+      // Wire Mute / Solo / Vol / Pan
+      controls.querySelector('[data-role="mute"]')?.addEventListener('click', () => {
         state.stems[stem.id].muted = !state.stems[stem.id].muted
         syncTrackStates()
       })
 
-      soloBtn?.addEventListener('click', () => {
+      controls.querySelector('[data-role="solo"]')?.addEventListener('click', () => {
         state.stems[stem.id].solo = !state.stems[stem.id].solo
         syncTrackStates()
       })
 
-      slider?.addEventListener('input', (e) => {
+      controls.querySelector('[data-role="vol"]')?.addEventListener('input', (e) => {
         state.stems[stem.id].volume = Number(e.target.value) / 100
-        syncAudioGains()
+        syncAudioNodes()
+      })
+
+      controls.querySelector('[data-role="pan"]')?.addEventListener('input', (e) => {
+        state.stems[stem.id].pan = Number(e.target.value) / 100
+        syncAudioNodes()
       })
 
       row.appendChild(controls)
@@ -203,16 +472,36 @@
       row.querySelector('[data-role="mute"]')?.setAttribute('aria-pressed', String(st.muted))
       row.querySelector('[data-role="solo"]')?.setAttribute('aria-pressed', String(st.solo))
     })
-    syncAudioGains()
+    syncAudioNodes()
+  }
+
+  function updateLoopUI() {
+    if (loopRegionEl) {
+      loopRegionEl.style.left = `${(state.loopStart * 100).toFixed(2)}%`
+      loopRegionEl.style.width = `${((state.loopEnd - state.loopStart) * 100).toFixed(2)}%`
+      loopRegionEl.classList.toggle('is-off', !state.loop)
+    }
+    if (loopBtn) {
+      loopBtn.setAttribute('aria-pressed', String(state.loop))
+      loopBtn.classList.toggle('active', state.loop)
+    }
+    if (loopReadoutEl) {
+      const dur = currentSong().durationSec
+      loopReadoutEl.textContent = `LOOP ${formatTime(state.loopStart * dur)}–${formatTime(state.loopEnd * dur)}`
+      loopReadoutEl.style.opacity = state.loop ? '1' : '0.45'
+    }
   }
 
   function updatePlayheadUI() {
+    const dur = currentSong().durationSec
     if (playheadEl) {
       playheadEl.style.left = `${(state.progress * 100).toFixed(2)}%`
     }
     if (timecodeEl) {
-      const cur = state.progress * state.durationSec
-      timecodeEl.textContent = `${formatTime(cur)} / ${formatTime(state.durationSec)}`
+      timecodeEl.innerHTML = `${formatTime(state.progress * dur)} <span>/ ${formatTime(dur)}</span>`
+    }
+    if (seekSlider) {
+      seekSlider.value = String(Math.round(state.progress * 1000))
     }
   }
 
@@ -220,6 +509,7 @@
   let audioCtx = null
   let masterGain = null
   const stemGains = {}
+  const stemPanners = {}
   let stepTimer = null
   let stepIndex = 0
 
@@ -229,26 +519,42 @@
     if (!Ctx) return
     audioCtx = new Ctx()
     masterGain = audioCtx.createGain()
-    masterGain.gain.value = 0.28
+    masterGain.gain.value = state.masterVolume * 0.34
     masterGain.connect(audioCtx.destination)
 
     STEMS.forEach((s) => {
       const g = audioCtx.createGain()
       g.gain.value = state.stems[s.id].volume
-      g.connect(masterGain)
+      if (typeof audioCtx.createStereoPanner === 'function') {
+        const panner = audioCtx.createStereoPanner()
+        panner.pan.value = state.stems[s.id].pan
+        g.connect(panner)
+        panner.connect(masterGain)
+        stemPanners[s.id] = panner
+      } else {
+        g.connect(masterGain)
+      }
       stemGains[s.id] = g
     })
-    syncAudioGains()
+    syncAudioNodes()
   }
 
-  function syncAudioGains() {
+  function syncAudioNodes() {
     if (!audioCtx) return
     const now = audioCtx.currentTime
+    if (masterGain) {
+      masterGain.gain.setTargetAtTime(state.masterVolume * 0.34, now, 0.02)
+    }
     STEMS.forEach((s) => {
       const g = stemGains[s.id]
-      if (!g) return
-      const target = isStemAudible(s.id) ? state.stems[s.id].volume : 0
-      g.gain.setTargetAtTime(target, now, 0.02)
+      if (g) {
+        const target = isStemAudible(s.id) ? state.stems[s.id].volume : 0
+        g.gain.setTargetAtTime(target, now, 0.02)
+      }
+      const p = stemPanners[s.id]
+      if (p) {
+        p.pan.setTargetAtTime(state.stems[s.id].pan, now, 0.02)
+      }
     })
   }
 
@@ -301,45 +607,34 @@
     src.start(time)
   }
 
-  // 16-step musical pattern in D minor (112 BPM)
-  const BASS_NOTES = [73.42, 0, 73.42, 87.31, 98.0, 0, 87.31, 0, 65.41, 0, 65.41, 73.42, 82.41, 0, 73.42, 0]
-  const GUITAR_NOTES = [0, 293.66, 0, 349.23, 0, 440.0, 0, 349.23, 0, 261.63, 0, 329.63, 0, 392.0, 0, 329.63]
-  const VOCAL_NOTES = [587.33, 0, 0, 523.25, 440.0, 0, 523.25, 0, 587.33, 0, 659.25, 0, 587.33, 0, 440.0, 0]
-
   function triggerStep() {
     if (!audioCtx || !state.playing) return
+    const song = currentSong()
     const t = audioCtx.currentTime + 0.01
     const s = stepIndex % 16
 
-    // Drums
     if (s % 4 === 0) playKick(t)
     if (s % 2 === 1) playHat(t, s === 4 || s === 12)
+    if (song.bass[s]) playTone('bass', song.bass[s], 'triangle', 0.24, 0.45, t)
+    if (song.guitar[s]) playTone('guitar', song.guitar[s], 'sawtooth', 0.14, 0.13, t)
 
-    // Bass
-    if (BASS_NOTES[s]) playTone('bass', BASS_NOTES[s], 'triangle', 0.24, 0.45, t)
-
-    // Guitar
-    if (GUITAR_NOTES[s]) playTone('guitar', GUITAR_NOTES[s], 'sawtooth', 0.14, 0.14, t)
-
-    // Piano chord stab on downbeats
     if (s === 0 || s === 8) {
-      const root = s === 0 ? 293.66 : 261.63
-      const third = s === 0 ? 349.23 : 329.63
-      const fifth = s === 0 ? 440.0 : 392.0
-      playTone('piano', root, 'sine', 0.55, 0.16, t)
-      playTone('piano', third, 'sine', 0.55, 0.14, t)
-      playTone('piano', fifth, 'sine', 0.55, 0.12, t)
+      const root = song.bass[s] ? song.bass[s] * 4 : 293.66
+      playTone('piano', root, 'sine', 0.55, 0.15, t)
+      playTone('piano', root * 1.2, 'sine', 0.55, 0.13, t)
+      playTone('piano', root * 1.5, 'sine', 0.55, 0.11, t)
     }
 
-    // Vocals (warm sine/triangle lead)
-    if (VOCAL_NOTES[s]) playTone('vocals', VOCAL_NOTES[s], 'sine', 0.28, 0.18, t)
-
-    // Other (subtle atmospheric shimmer on bar start)
-    if (s === 0) {
-      playTone('other', 880, 'sine', 0.9, 0.08, t)
-    }
+    if (song.vocals[s]) playTone('vocals', song.vocals[s], 'sine', 0.28, 0.17, t)
+    if (s === 0) playTone('other', 880, 'sine', 0.9, 0.08, t)
 
     stepIndex = (stepIndex + 1) % 16
+  }
+
+  function restartStepInterval() {
+    if (stepTimer) clearInterval(stepTimer)
+    const stepMs = Math.round((60 / currentSong().bpm / 4) * 1000)
+    stepTimer = window.setInterval(triggerStep, stepMs)
   }
 
   let rafId = null
@@ -351,7 +646,7 @@
     const dt = (ts - lastTs) / 1000
     lastTs = ts
 
-    state.progress += dt / 36 // smooth visible sweep speed
+    state.progress += dt / 36
     if (state.loop) {
       if (state.progress >= state.loopEnd || state.progress < state.loopStart) {
         state.progress = state.loopStart
@@ -367,11 +662,10 @@
   function setPlaying(next) {
     state.playing = next
     playBtn?.setAttribute('aria-pressed', String(next))
-    if (playLabel) playLabel.textContent = next ? 'Pause Demo' : 'Play Demo'
     if (playIcon) {
       playIcon.innerHTML = next
         ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
-        : '<polygon points="6 4 20 12 6 20 6 4"/>'
+        : '<polygon points="7 4 20 12 7 20 7 4"/>'
     }
 
     if (next) {
@@ -381,9 +675,8 @@
       }
       lastTs = 0
       rafId = requestAnimationFrame(animatePlayhead)
-      // 112 BPM sixteenth notes (~134 ms)
       triggerStep()
-      stepTimer = window.setInterval(triggerStep, 134)
+      restartStepInterval()
     } else {
       if (rafId) cancelAnimationFrame(rafId)
       if (stepTimer) clearInterval(stepTimer)
@@ -394,15 +687,47 @@
 
   playBtn?.addEventListener('click', () => setPlaying(!state.playing))
 
-  loopBtn?.addEventListener('click', () => {
-    state.loop = !state.loop
-    loopBtn.setAttribute('aria-pressed', String(state.loop))
-    loopRegionEl?.classList.toggle('is-off', !state.loop)
+  stopBtn?.addEventListener('click', () => {
+    setPlaying(false)
+    state.progress = state.loop ? state.loopStart : 0
+    updatePlayheadUI()
   })
 
+  restartBtn?.addEventListener('click', () => {
+    state.progress = 0
+    updatePlayheadUI()
+  })
+
+  loopBtn?.addEventListener('click', () => {
+    state.loop = !state.loop
+    updateLoopUI()
+  })
+
+  seekSlider?.addEventListener('input', (e) => {
+    state.progress = Number(e.target.value) / 1000
+    updatePlayheadUI()
+  })
+
+  masterSlider?.addEventListener('input', (e) => {
+    state.masterVolume = Number(e.target.value) / 100
+    syncAudioNodes()
+  })
+
+  exportBtn?.addEventListener('click', () => {
+    showToast('In the desktop app, Export Mix saves your custom stem balance straight to MP3.')
+  })
+
+  importBtn?.addEventListener('click', () => {
+    showToast('Drop WAV, FLAC, MP3 files or paste a YouTube URL in the desktop app.')
+  })
+
+  renderSongList()
   renderTracks()
   syncTrackStates()
+  updateLoopUI()
   updatePlayheadUI()
+  requestAnimationFrame(drawAllWaveforms)
+  window.addEventListener('resize', drawAllWaveforms)
 
   /* ---- 5. OS-aware Download Button & Live GitHub Releases Lookup ---- */
   const OS_META = {
@@ -438,14 +763,17 @@
   function applyReleaseData(tagName, assetsMap) {
     const versionText = document.getElementById('version-text')
     const releaseTagLabel = document.getElementById('release-tag-label')
+    const demoAppVersion = document.getElementById('demo-app-version')
     if (versionText && tagName) {
       versionText.textContent = `${tagName} · Free & Open Source`
     }
     if (releaseTagLabel && tagName) {
       releaseTagLabel.textContent = tagName
     }
+    if (demoAppVersion && tagName) {
+      demoAppVersion.textContent = tagName
+    }
 
-    // Update download matrix links
     Object.entries(assetsMap).forEach(([key, url]) => {
       if (!url) return
       document.querySelectorAll(`[data-asset="${key}"]`).forEach((el) => {
@@ -453,7 +781,6 @@
       })
     })
 
-    // Update hero CTA for detected OS
     const btn = document.getElementById('download-btn')
     const label = document.getElementById('download-label')
     const graphic = document.getElementById('os-icon-graphic')
@@ -471,7 +798,6 @@
       btn.setAttribute('aria-label', `Download Ramses Studio for ${meta.name}`)
       label.textContent = `Download for ${meta.name}`
 
-      // Highlight matching card in the Downloads Matrix
       const card = document.querySelector(`[data-platform-card="${detectedOS}"]`)
       const recTag = document.querySelector(`[data-rec-tag="${detectedOS}"]`)
       card?.classList.add('is-recommended')
@@ -484,10 +810,8 @@
     }
   }
 
-  // Apply instant fallback first
   applyReleaseData(FALLBACK_VERSION, FALLBACK_ASSETS)
 
-  // Enhance with live GitHub Releases API (cached 10 min in sessionStorage)
   async function fetchLatestRelease() {
     const cacheKey = 'ramses_latest_release_v1'
     try {
