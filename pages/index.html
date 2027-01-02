@@ -1,466 +1,682 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ramses Studio — Split any song. Practice every note.</title>
-  <meta name="description" content="Ramses Studio imports WAV, FLAC, or MP3 recordings and uses local AI model to split them into drums, bass, other, vocals, guitar, and piano stems in a DAW-style practice timeline." />
-  <meta name="google-site-verification" content="Vheyk5ECADtkOPOiUCoCO7Bqg-kKKobc01aLoyiRhf0" />
-  <meta property="og:title" content="Ramses Studio" />
-  <meta property="og:description" content="Six-stem separation, completely offline, in a DAW-style practice timeline." />
-  <meta property="og:image" content="assets/screenshot.png" />
-  <link rel="icon" type="image/png" href="assets/app_512.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #08090d;
-      --panel: rgba(255, 255, 255, 0.035);
-      --panel-border: rgba(255, 255, 255, 0.08);
-      --text: #eceef6;
-      --muted: #8b91a8;
-      --violet: #7c5cff;
-      --blue: #4f8cff;
-      --cyan: #2fd9fb;
-      --pink: #f472b6;
-      --glow: rgba(124, 92, 255, 0.35);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.6;
-      overflow-x: hidden;
-    }
-    ::selection { background: rgba(124, 92, 255, 0.45); }
+<html lang="en" data-theme="midnight">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ramses Studio — Isolate any instrument. Practice every note.</title>
+    <meta
+      name="description"
+      content="Split any WAV, FLAC, MP3, or YouTube link into 6 studio stems right on your desktop. Mute your part, loop the solo, and play along — free, open-source, and 100% offline."
+    />
+    <meta
+      name="google-site-verification"
+      content="Vheyk5ECADtkOPOiUCoCO7Bqg-kKKobc01aLoyiRhf0"
+    />
+    <meta name="theme-color" content="#080a15" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ramses Studio — Isolate any instrument. Practice every note." />
+    <meta
+      property="og:description"
+      content="Offline six-stem AI separation in a DAW-style practice timeline. Free and open-source for Windows and Linux."
+    />
+    <meta
+      property="og:image"
+      content="https://rramirezacosta.github.io/ramses-studio/assets/screenshot.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ramses Studio" />
+    <meta
+      name="twitter:description"
+      content="Six-stem AI separation, completely offline, in a DAW-style practice timeline."
+    />
+    <meta
+      name="twitter:image"
+      content="https://rramirezacosta.github.io/ramses-studio/assets/screenshot.png"
+    />
+    <link rel="icon" type="image/png" href="assets/app_512.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="studio-bg" aria-hidden="true"></div>
 
-    /* ---- aurora background ---- */
-    .aurora { position: fixed; inset: 0; z-index: -2; overflow: hidden; }
-    .aurora::before {
-      content: "";
-      position: absolute;
-      inset: -20%;
-      background:
-        radial-gradient(38rem 38rem at 18% 8%, rgba(124, 92, 255, 0.16), transparent 60%),
-        radial-gradient(42rem 42rem at 85% 20%, rgba(47, 217, 251, 0.12), transparent 60%),
-        radial-gradient(36rem 36rem at 55% 85%, rgba(244, 114, 182, 0.10), transparent 60%);
-      animation: drift 26s ease-in-out infinite alternate;
-    }
-    .aurora::after {
-      content: "";
-      position: absolute; inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
-    }
-    @keyframes drift {
-      from { transform: translate3d(-3%, -2%, 0) scale(1); }
-      to { transform: translate3d(3%, 4%, 0) scale(1.08); }
-    }
-
-    /* ---- nav ---- */
-    nav {
-      position: sticky; top: 0; z-index: 50;
-      display: flex; align-items: center; justify-content: space-between;
-      max-width: 1080px; margin: 0 auto; padding: 0.9rem 1.5rem;
-      backdrop-filter: blur(14px);
-      background: rgba(8, 9, 13, 0.65);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; letter-spacing: 0.01em; text-decoration: none; color: var(--text); }
-    .brand img { width: 30px; height: 30px; border-radius: 8px; }
-    .brand em { font-style: normal; background: linear-gradient(90deg, var(--violet), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .nav-links { display: flex; align-items: center; gap: 1.4rem; }
-    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.92rem; font-weight: 500; transition: color 0.15s; }
-    .nav-links a:hover { color: var(--text); }
-    .gh-btn {
-      display: inline-flex; align-items: center; gap: 0.45rem;
-      padding: 0.45rem 0.95rem; border-radius: 10px;
-      border: 1px solid var(--panel-border);
-      background: var(--panel);
-      color: var(--text) !important; font-size: 0.92rem; font-weight: 600;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    .gh-btn:hover { border-color: var(--violet); box-shadow: 0 0 18px var(--glow); }
-    @media (max-width: 640px) { .nav-links a:not(.gh-btn) { display: none; } }
-
-    /* ---- layout ---- */
-    .container { max-width: 1080px; margin: 0 auto; padding: 0 1.5rem; }
-    section { padding: 4.5rem 0 5.5rem; scroll-margin-top: 4rem; }
-
-    /* ---- hero ---- */
-    .hero { padding: 6rem 0 2rem; text-align: center; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 0.5rem;
-      padding: 0.35rem 0.9rem; border-radius: 999px;
-      border: 1px solid rgba(124, 92, 255, 0.35);
-      background: rgba(124, 92, 255, 0.08);
-      color: #c9bcff; font-size: 0.82rem; font-weight: 600;
-      margin-bottom: 1.5rem;
-    }
-    .badge::before {
-      content: ""; width: 7px; height: 7px; border-radius: 50%;
-      background: var(--cyan); box-shadow: 0 0 10px var(--cyan);
-      animation: pulse 2.2s infinite;
-    }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .hero h1 {
-      font-size: clamp(2.6rem, 7vw, 4.4rem);
-      font-weight: 800; letter-spacing: -0.03em; line-height: 1.06;
-      max-width: 54rem; margin: 0 auto 1.25rem;
-    }
-    .hero h1 span {
-      background: linear-gradient(92deg, var(--violet) 0%, var(--blue) 45%, var(--cyan) 100%);
-      background-size: 180% 100%;
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      animation: shimmer 7s ease-in-out infinite alternate;
-    }
-    @keyframes shimmer { from { background-position: 0% 0; } to { background-position: 100% 0; } }
-    .hero p.lede {
-      color: var(--muted); font-size: 1.12rem;
-      max-width: 40rem; margin: 0 auto 2.25rem;
-      text-wrap: balance;
-    }
-    .cta-row { display: flex; gap: 0.9rem; justify-content: center; flex-wrap: wrap; }
-    .cta {
-      display: inline-flex; align-items: center; gap: 0.55rem;
-      padding: 0.85rem 1.75rem; border-radius: 12px;
-      font-weight: 600; font-size: 1rem; text-decoration: none;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s;
-    }
-    .cta.primary {
-      color: white;
-      background: linear-gradient(94deg, var(--violet), var(--blue) 70%, var(--cyan));
-      background-size: 160% 100%;
-      box-shadow: 0 8px 32px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    }
-    .cta.primary:hover { transform: translateY(-2px); box-shadow: 0 12px 44px var(--glow); }
-    .cta.ghost { color: var(--text); border: 1px solid var(--panel-border); background: var(--panel); }
-    .cta.ghost:hover { border-color: var(--violet); transform: translateY(-2px); }
-    .platforms {
-      display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap;
-      margin-top: 2.1rem; color: var(--muted); font-size: 0.85rem;
-    }
-    .chip {
-      display: inline-flex; align-items: center; gap: 0.4rem;
-      padding: 0.4rem 0.85rem; border-radius: 999px;
-      border: 1px solid var(--panel-border); background: var(--panel);
-      font-weight: 500;
-    }
-    .chip b { color: var(--text); font-weight: 600; }
-    .cta .os-icon { display: inline-flex; align-items: center; color: currentColor; }
-    .cta .os-icon svg { display: block; }
-    .download-hint {
-      margin-top: 1rem; color: var(--muted); font-size: 0.85rem;
-    }
-    .download-hint a { color: var(--cyan); text-decoration: none; }
-    .download-hint a:hover { text-decoration: underline; }
-
-    /* ---- screenshot ---- */
-    .shot-wrap { position: relative; margin: 2.5rem auto 0; max-width: 1040px; padding: 0 1.5rem; }
-    .shot-wrap::before {
-      content: ""; position: absolute; inset: 6% 8%;
-      background: linear-gradient(115deg, var(--glow), rgba(47, 217, 251, 0.22));
-      filter: blur(70px); border-radius: 50%; z-index: -1;
-    }
-    .shot {
-      width: 100%; display: block;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    }
-
-    /* ---- stats ---- */
-    .stats {
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      gap: 1px; background: var(--panel-border);
-      border: 1px solid var(--panel-border);
-      border-radius: 14px; overflow: hidden;
-      max-width: 880px; margin: 0 auto;
-    }
-    .stat { background: rgba(10, 11, 16, 0.8); padding: 1.4rem 1rem; text-align: center; }
-    .stat b {
-      display: block; font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em;
-      background: linear-gradient(90deg, var(--text), #b7a9ff);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .stat span { color: var(--muted); font-size: 0.82rem; }
-    @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-
-    h2.section-title { text-align: center; font-size: clamp(1.7rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
-    p.section-lede { text-align: center; color: var(--muted); max-width: 38rem; margin: 0 auto 2.75rem; }
-
-    /* ---- bento features ---- */
-    .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
-    .bento .card {
-      position: relative; overflow: hidden;
-      background: var(--panel);
-      border: 1px solid var(--panel-border);
-      border-radius: 18px; padding: 1.5rem 1.6rem;
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .bento .card:hover { transform: translateY(-4px); border-color: rgba(124, 92, 255, 0.4); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45), 0 0 24px var(--glow); }
-    .bento .card.wide { grid-column: span 2; }
-    .card::before {
-      content: ""; position: absolute; inset: 0 0 auto 0; height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
-    }
-    .card .icon {
-      display: grid; place-items: center; width: 42px; height: 42px;
-      border-radius: 12px; margin-bottom: 1rem; font-size: 1.2rem;
-      background: linear-gradient(135deg, rgba(124, 92, 255, 0.18), rgba(47, 217, 251, 0.18));
-      border: 1px solid rgba(124, 92, 255, 0.3);
-    }
-    .card h3 { font-size: 1.05rem; margin-bottom: 0.4rem; font-weight: 700; }
-    .card p { color: var(--muted); font-size: 0.93rem; }
-    .card.waveform { display: flex; gap: 0.3rem; align-items: flex-end; height: 46px; margin-top: 1.1rem; }
-    .card.waveform i {
-      flex: 1; border-radius: 3px 3px 0 0;
-      background: linear-gradient(180deg, var(--violet), var(--cyan));
-      opacity: 0.75; animation: eq 1.9s ease-in-out infinite alternate;
-    }
-    @keyframes eq {
-      from { transform: scaleY(0.35); transform-origin: bottom; }
-      to { transform: scaleY(1); transform-origin: bottom; }
-    }
-    @media (max-width: 820px) { .bento { grid-template-columns: 1fr 1fr; } .bento .card.wide { grid-column: span 2; } }
-    @media (max-width: 540px) { .bento { grid-template-columns: 1fr; } .bento .card.wide { grid-column: auto; } }
-
-    /* ---- terminal ---- */
-    .terminal {
-      max-width: 760px; margin: 0 auto;
-      border-radius: 14px; overflow: hidden;
-      border: 1px solid var(--panel-border);
-      background: #0b0d12;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 40px rgba(124, 92, 255, 0.12);
-    }
-    .terminal-bar {
-      display: flex; align-items: center; gap: 0.5rem;
-      padding: 0.75rem 1.1rem;
-      background: rgba(255, 255, 255, 0.04);
-      border-bottom: 1px solid var(--panel-border);
-    }
-    .terminal-bar i { width: 11px; height: 11px; border-radius: 50%; }
-    .terminal-bar i:nth-child(1) { background: #ff5f57; }
-    .terminal-bar i:nth-child(2) { background: #febc2e; }
-    .terminal-bar i:nth-child(3) { background: #28c840; }
-    .terminal-bar span { margin-left: 0.6rem; color: var(--muted); font-size: 0.8rem; font-family: "JetBrains Mono", ui-monospace, monospace; }
-    .terminal pre {
-      padding: 1.25rem 1.4rem; overflow-x: auto;
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 0.92rem; line-height: 1.8; color: #d7dcf0;
-    }
-    .terminal pre b { color: var(--cyan); font-weight: 600; }
-    .terminal pre i { color: var(--muted); font-style: normal; }
-
-    /* ---- build cards ---- */
-    .builds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; max-width: 880px; margin: 0 auto; }
-    .build-card {
-      display: flex; flex-direction: column; gap: 0.35rem;
-      padding: 1.35rem 1.5rem; border-radius: 16px;
-      background: var(--panel); border: 1px solid var(--panel-border);
-      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-    }
-    .build-card:hover { transform: translateY(-4px); border-color: rgba(47, 217, 251, 0.4); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4); }
-    .build-card code {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 1rem; color: var(--cyan); background: none; border: none; padding: 0;
-    }
-    .build-card:first-child code, .build-card:nth-child(3) code { color: #b7a9ff; }
-    .build-card span { color: var(--muted); font-size: 0.88rem; }
-    @media (max-width: 720px) { .builds { grid-template-columns: 1fr; } }
-
-    /* ---- usage steps ---- */
-    .steps { max-width: 640px; margin: 0 auto; position: relative; }
-    .steps::before {
-      content: ""; position: absolute; left: 19px; top: 14px; bottom: 14px; width: 2px;
-      background: linear-gradient(180deg, var(--violet), var(--cyan));
-      opacity: 0.4;
-    }
-    .step { position: relative; display: flex; gap: 1.2rem; padding: 0.9rem 0; }
-    .step .num {
-      flex: 0 0 auto; z-index: 1;
-      display: grid; place-items: center; width: 40px; height: 40px;
-      border-radius: 12px; font-weight: 700; font-size: 0.95rem;
-      background: #10121b; border: 1px solid rgba(124, 92, 255, 0.45);
-      color: #c9bcff;
-      box-shadow: 0 0 16px rgba(124, 92, 255, 0.2);
-    }
-    .step p { color: var(--muted); padding-top: 0.4rem; }
-    .step p b { color: var(--text); }
-
-    /* ---- footer ---- */
-    footer {
-      border-top: 1px solid var(--panel-border);
-      padding: 2.5rem 0 3rem; text-align: center;
-      color: var(--muted); font-size: 0.92rem;
-    }
-    footer .foot-brand { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; font-weight: 700; color: var(--text); }
-    footer .foot-brand img { width: 22px; height: 22px; border-radius: 6px; }
-    footer a { color: var(--cyan); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
-
-    /* ---- scroll reveal ---- */
-    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s ease; }
-    .reveal.visible { opacity: 1; transform: none; }
-    @media (prefers-reduced-motion: reduce) {
-      .reveal { opacity: 1; transform: none; transition: none; }
-      .aurora::before, .card.waveform i, .badge::before, .hero h1 span { animation: none; }
-    }
-  </style>
-</head>
-<body>
-  <div class="aurora" aria-hidden="true"></div>
-
-  <nav>
-    <a class="brand" href="#">
-      <img src="assets/app_512.png" alt="" />
-      Ramses&thinsp;<em>Studio</em>
-    </a>
-    <div class="nav-links">
-      <a href="privacy.html">Privacy</a>
-      <a href="terms.html">Terms</a>
-      <a class="gh-btn" href="https://github.com/rramirezacosta/ramses-studio">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-        GitHub
-      </a>
-    </div>
-  </nav>
-
-  <header class="hero container">
-    <div class="badge">v2.1.0 — six-stem separation, fully offline</div>
-    <h1>Split any song.<br /><span>Practice every note.</span></h1>
-    <p class="lede">
-      Drop in a WAV, FLAC, or MP3 and Ramses Studio separates it into stems — drums, bass,
-      other, vocals, guitar, and piano — with local ONNX Runtime inference. No uploads, no accounts, no cloud.
-    </p>
-    <div class="cta-row">
-      <a class="cta primary" id="download-btn" href="https://github.com/rramirezacosta/ramses-studio/releases">
-        <span class="os-icon" aria-hidden="true"><svg id="os-icon-graphic" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"></svg></span>
-        <span id="download-label">Download latest release</span>
-      </a>
-      <a class="cta ghost" href="https://github.com/rramirezacosta/ramses-studio">View source</a>
-    </div>
-    <p class="download-hint" id="download-hint" hidden></p>
-  </header>
-
-  <div class="shot-wrap">
-    <img class="shot" src="assets/screenshot.png" alt="Ramses Studio application" loading="lazy" />
-  </div>
-
-  <section id="features" class="container">
-    <h2 class="section-title">Everything you need to rehearse</h2>
-    <p class="section-lede">From raw recording to loop-able practice stems, entirely on your machine.</p>
-    <div class="bento">
-      <div class="card wide reveal">
-        <div class="icon">🎛️</div>
-        <h3>Six-stem separation</h3>
-        <p>Bundled AI model that splits any track into drums, bass, other, vocals, guitar, and piano — running locally on your machine, no cloud required.</p>
-        <div class="waveform" aria-hidden="true">
-          <i style="animation-delay:0s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i><i style="animation-delay:.75s"></i><i style="animation-delay:.9s"></i><i style="animation-delay:.35s"></i><i style="animation-delay:.5s"></i><i style="animation-delay:.65s"></i><i style="animation-delay:.8s"></i><i style="animation-delay:.95s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.4s"></i>
+    <!-- Navigation -->
+    <nav class="site-nav" aria-label="Primary">
+      <div class="nav-inner">
+        <a class="brand" href="#">
+          <img src="assets/app_512.png" alt="" width="32" height="32" />
+          Ramses&thinsp;<span>Studio</span>
+        </a>
+        <div class="nav-links">
+          <a href="#preview">Preview</a>
+          <a href="#practice">For Musicians</a>
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="#faq">FAQ</a>
+        </div>
+        <div class="nav-actions">
+          <a
+            class="icon-btn"
+            href="https://github.com/rramirezacosta/ramses-studio"
+            aria-label="Ramses Studio on GitHub"
+            title="View source on GitHub"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+            </svg>
+          </a>
+          <a class="nav-cta" href="#download">Download</a>
         </div>
       </div>
-      <div class="card reveal">
-        <div class="icon">🎚️</div>
-        <h3>DAW-style timeline</h3>
-        <p>Load separated stems into track lanes with waveforms. Mute, solo, pan, and mix each instrument independently.</p>
+    </nav>
+
+    <main>
+      <!-- Hero -->
+      <header class="hero container">
+        <a
+          class="version-pill"
+          id="version-pill"
+          href="https://github.com/rramirezacosta/ramses-studio/releases"
+        >
+          <span class="version-dot" aria-hidden="true"></span>
+          <span id="version-text">v2.1.0 · Free &amp; Open Source</span>
+        </a>
+
+        <h1>
+          Isolate any instrument.<br />
+          <span class="gradient-text">Practice every note.</span>
+        </h1>
+
+        <p class="hero-lede">
+          Turn any WAV, FLAC, MP3, or YouTube link into six studio stems right
+          on your desktop. Mute your part, loop the solo, and play along —
+          completely offline, with zero subscriptions.
+        </p>
+
+        <div class="hero-cta">
+          <a
+            class="btn btn-primary"
+            id="download-btn"
+            href="https://github.com/rramirezacosta/ramses-studio/releases"
+          >
+            <span class="os-icon" aria-hidden="true">
+              <svg id="os-icon-graphic" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"></svg>
+            </span>
+            <span id="download-label">Download latest release</span>
+          </a>
+          <a class="btn btn-secondary" href="#preview">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3" />
+            </svg>
+            Try interactive preview
+          </a>
+        </div>
+
+        <p class="download-hint" id="download-hint">
+          Available for Windows &amp; Linux · <a href="#download">See all installers &amp; portable builds</a>
+        </p>
+
+        <div class="trust-strip" aria-label="Key highlights">
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+            6 AI Stems (HTDemucs)
+          </span>
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            100% Local &amp; Private
+          </span>
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            No Account or Cloud Fees
+          </span>
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            10 Languages · 6 Themes
+          </span>
+        </div>
+      </header>
+
+      <!-- Interactive Studio Preview -->
+      <section id="preview" class="showcase-section container">
+        <div class="showcase-toolbar">
+          <div class="view-tabs" role="tablist" aria-label="Preview mode">
+            <button
+              type="button"
+              class="view-tab"
+              role="tab"
+              id="tab-interactive"
+              aria-selected="true"
+              aria-controls="panel-interactive"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>
+              Interactive Mixer
+            </button>
+            <button
+              type="button"
+              class="view-tab"
+              role="tab"
+              id="tab-screenshot"
+              aria-selected="false"
+              aria-controls="panel-screenshot"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              Desktop Screenshot
+            </button>
+          </div>
+
+          <div class="theme-picker" aria-label="Preview app theme">
+            <span>Theme:</span>
+            <div class="theme-swatches" role="group" aria-label="Studio themes">
+              <button type="button" class="theme-swatch" data-theme-choice="midnight" aria-pressed="true" title="Midnight" style="background: #a9a0ff"><span class="sr-only">Midnight theme</span></button>
+              <button type="button" class="theme-swatch" data-theme-choice="ocean" aria-pressed="false" title="Ocean" style="background: #55b2ff"><span class="sr-only">Ocean theme</span></button>
+              <button type="button" class="theme-swatch" data-theme-choice="ember" aria-pressed="false" title="Ember" style="background: #ff9e64"><span class="sr-only">Ember theme</span></button>
+              <button type="button" class="theme-swatch" data-theme-choice="aurora" aria-pressed="false" title="Aurora" style="background: #4fd88f"><span class="sr-only">Aurora theme</span></button>
+              <button type="button" class="theme-swatch" data-theme-choice="orchid" aria-pressed="false" title="Orchid" style="background: #f386d8"><span class="sr-only">Orchid theme</span></button>
+              <button type="button" class="theme-swatch" data-theme-choice="adwaita" aria-pressed="false" title="Adwaita" style="background: #3584e4"><span class="sr-only">Adwaita theme</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-frame">
+          <!-- Interactive Mixer Panel -->
+          <div id="panel-interactive" role="tabpanel" aria-labelledby="tab-interactive">
+            <div class="daw-topbar">
+              <div class="daw-window-dots" aria-hidden="true">
+                <i></i><i></i><i></i>
+              </div>
+              <div class="daw-song-title">RAMSES STUDIO — LIVE 6-STEM PRACTICE DEMO</div>
+              <span class="daw-badge">6 STEMS · 112 BPM</span>
+            </div>
+
+            <div class="daw-tracks" id="daw-tracks">
+              <!-- Populated by app.js with 6 interactive stem lanes -->
+              <div class="timeline-overlay" aria-hidden="true">
+                <div class="loop-region" id="loop-region"></div>
+                <div class="playhead" id="playhead"></div>
+              </div>
+            </div>
+
+            <div class="daw-transport">
+              <div class="transport-left">
+                <button type="button" class="play-btn" id="demo-play-btn" aria-pressed="false">
+                  <svg id="demo-play-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <polygon points="6 4 20 12 6 20 6 4" />
+                  </svg>
+                  <span id="demo-play-label">Play Demo</span>
+                </button>
+                <button type="button" class="transport-pill" id="demo-loop-btn" aria-pressed="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                  LOOP 0:48–1:46
+                </button>
+                <span class="timecode" id="demo-timecode">0:48 / 2:52</span>
+              </div>
+              <div class="transport-right">
+                <span class="demo-hint">Click <strong>M</strong> or <strong>S</strong> on any stem to hear it live</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Real App Screenshot Panel -->
+          <div id="panel-screenshot" class="screenshot-panel" role="tabpanel" aria-labelledby="tab-screenshot" hidden>
+            <img
+              src="assets/screenshot.png"
+              alt="Ramses Studio desktop application showing multi-stem waveforms, mute and solo controls, loop region, and song library"
+              loading="lazy"
+            />
+            <div class="screenshot-caption">
+              <span>Ramses Studio desktop timeline with waveform lanes, per-track mix controls, and loop selection.</span>
+              <span>Available in 10 languages &amp; 6 themes</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Built for Musicians (Use Cases) -->
+      <section id="practice" class="container">
+        <div class="section-header reveal">
+          <span class="eyebrow">Built for Real Practice</span>
+          <h2 class="section-title">Whatever you play, step right into the mix</h2>
+          <p class="section-lede">
+            Stop fighting muddy EQ cuts or hunting for karaoke tracks. Pull the
+            original recording apart and rehearse with the real band.
+          </p>
+        </div>
+
+        <div class="usecases-grid">
+          <article class="usecase-card reveal" style="--card-accent: var(--stem-guitar)">
+            <div class="usecase-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11.9 12.1 4.514-4.514"/><path d="M20.1 2.3a1 1 0 0 0-1.4 0l-1.114 1.114A2 2 0 0 0 17 4.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 17.828 7h1.344a2 2 0 0 0 1.414-.586L21.7 5.3a1 1 0 0 0 0-1.4z"/><path d="m6 16 2 2"/><path d="M8.23 9.85A3 3 0 0 1 11 8a5 5 0 0 1 5 5 3 3 0 0 1-1.85 2.77l-.92.38A2 2 0 0 0 12 18a4 4 0 0 1-4 4 6 6 0 0 1-6-6 4 4 0 0 1 4-4 2 2 0 0 0 1.85-1.23z"/></svg>
+            </div>
+            <h3>Guitarists &amp; Bassists</h3>
+            <p>
+              Solo the guitar or bass to transcribe every bend and groove, then
+              mute it and loop the solo section to play along.
+            </p>
+          </article>
+
+          <article class="usecase-card reveal" style="--card-accent: var(--stem-drums)">
+            <div class="usecase-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 8 8"/><path d="m22 2-8 8"/><ellipse cx="12" cy="9" rx="10" ry="5"/><path d="M7 13.4v7.9"/><path d="M12 14v8"/><path d="M17 13.4v7.9"/><path d="M2 9v8a10 5 0 0 0 20 0V9"/></svg>
+            </div>
+            <h3>Drummers</h3>
+            <p>
+              Remove the drum stem from any track in one click to turn your
+              favorite songs into instant drumless backing tracks.
+            </p>
+          </article>
+
+          <article class="usecase-card reveal" style="--card-accent: var(--stem-vocals)">
+            <div class="usecase-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </div>
+            <h3>Vocalists &amp; Pianists</h3>
+            <p>
+              Bring vocals or piano forward to nail phrasing and chords, or pull
+              them down to rehearse over the full arrangement.
+            </p>
+          </article>
+
+          <article class="usecase-card reveal" style="--card-accent: var(--stem-other)">
+            <div class="usecase-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            </div>
+            <h3>Bands &amp; Cover Sets</h3>
+            <p>
+              Dial in a custom rehearsal balance, export it straight to MP3 for
+              your bandmates, and sync your library via Google Drive.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Features Bento -->
+      <section id="features" class="container">
+        <div class="section-header reveal">
+          <span class="eyebrow">Studio Capabilities</span>
+          <h2 class="section-title">Everything you need to rehearse, right on your desktop</h2>
+          <p class="section-lede">
+            Designed to stay out of your way: import a song, get six crisp
+            stems, and start playing.
+          </p>
+        </div>
+
+        <div class="bento">
+          <article class="bento-card span-4 reveal">
+            <div>
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+              </div>
+              <h3>Six-stem local AI separation</h3>
+              <p>
+                Powered by the HTDemucs six-stem model running directly on your
+                CPU cores. Separate drums, bass, guitar, piano, vocals, and
+                other instruments with zero upload queues or monthly minute limits.
+              </p>
+            </div>
+            <div class="stem-pills" aria-label="Six separated stems">
+              <span class="stem-pill" style="--pill-color: var(--stem-drums)"><i></i>Drums</span>
+              <span class="stem-pill" style="--pill-color: var(--stem-bass)"><i></i>Bass</span>
+              <span class="stem-pill" style="--pill-color: var(--stem-guitar)"><i></i>Guitar</span>
+              <span class="stem-pill" style="--pill-color: var(--stem-piano)"><i></i>Piano</span>
+              <span class="stem-pill" style="--pill-color: var(--stem-vocals)"><i></i>Vocals</span>
+              <span class="stem-pill" style="--pill-color: var(--stem-other)"><i></i>Other</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div>
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+              </div>
+              <h3>DAW-style timeline &amp; looping</h3>
+              <p>
+                Drag across any waveform to lock a practice loop. Mute, solo,
+                adjust volume and stereo pan on every stem with sharp high-DPI
+                waveforms.
+              </p>
+            </div>
+          </article>
+
+          <article class="bento-card span-3 reveal">
+            <div>
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+              </div>
+              <h3>Import local files or YouTube links, export MP3</h3>
+              <p>
+                Drop in WAV, FLAC, or MP3 recordings — or paste a YouTube URL
+                directly into the importer with no external tools required. When
+                your custom mix sounds right, export it as an MP3 backing track.
+              </p>
+            </div>
+          </article>
+
+          <article class="bento-card span-3 reveal">
+            <div>
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+              </div>
+              <h3>6 studio themes &amp; 10 languages</h3>
+              <p>
+                Switch seamlessly between Midnight, Ocean, Ember, Aurora,
+                Orchid, and Adwaita themes — with built-in interface support for
+                10 languages.
+              </p>
+            </div>
+            <div class="lang-list" aria-label="Supported languages">
+              <span>EN</span><span>ES</span><span>PT</span><span>FR</span><span>DE</span>
+              <span>RU</span><span>JA</span><span>KO</span><span>ZH</span><span>EO</span>
+            </div>
+          </article>
+
+          <article class="bento-card span-3 reveal">
+            <div>
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <h3>Private by default, optional Google Drive sync</h3>
+              <p>
+                Your songs and generated stems live in your local library and
+                never touch a third-party server. Practice on two machines?
+                Optionally link your own Google Drive app folder to stay in sync.
+              </p>
+            </div>
+          </article>
+
+          <article class="bento-card span-3 reveal">
+            <div>
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              </div>
+              <h3>Lightweight native desktop app</h3>
+              <p>
+                Built with Tauri and Rust for fast startup, low memory overhead,
+                and smooth multi-track audio transport — without dragging along
+                a full browser runtime.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Value Comparison -->
+      <section class="container" style="padding-top: 2rem; padding-bottom: 3rem;">
+        <div class="compare-panel reveal">
+          <div>
+            <span class="eyebrow">Why Ramses Studio</span>
+            <h2>Skip the monthly cloud stem-splitter subscription.</h2>
+            <p class="compare-copy">
+              Most stem tools lock six-stem separation behind paywalls, upload
+              limits, and required accounts. Ramses Studio puts the same power
+              directly on your computer — free forever.
+            </p>
+          </div>
+          <div class="compare-points">
+            <div class="compare-point">
+              <strong>Unlimited songs</strong>
+              <span>No 5-track monthly cap or per-minute credit meter.</span>
+            </div>
+            <div class="compare-point">
+              <strong>Works offline</strong>
+              <span>Rehearse on tour, in a studio basement, or on a flight.</span>
+            </div>
+            <div class="compare-point">
+              <strong>Zero telemetry</strong>
+              <span>No accounts, no tracking, no backend servers.</span>
+            </div>
+            <div class="compare-point">
+              <strong>Open source (GPL-3.0)</strong>
+              <span>Inspect the code, report issues, or build from source.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Downloads Matrix -->
+      <section id="download" class="container">
+        <div class="section-header reveal">
+          <span class="eyebrow">Download</span>
+          <h2 class="section-title">Start practicing in under a minute</h2>
+          <p class="section-lede">
+            Choose your platform below. The six-stem AI model (~246 MB) is
+            downloaded once with your consent on first import and cached locally.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <!-- Windows -->
+          <article class="download-card reveal" data-platform-card="windows">
+            <div>
+              <div class="platform-head">
+                <h3 class="platform-title">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z" />
+                  </svg>
+                  Windows
+                </h3>
+                <span class="rec-tag" data-rec-tag="windows" hidden>Your OS</span>
+              </div>
+              <p>Windows 10 &amp; 11 (64-bit). Choose the standard installer or the no-install portable ZIP.</p>
+            </div>
+            <div class="download-links">
+              <a
+                class="dl-item primary-dl"
+                data-asset="win-exe"
+                href="https://github.com/rramirezacosta/ramses-studio/releases/download/v2.1.0/Ramses%20Studio_2.1.0_x64-setup.exe"
+              >
+                <span>Windows Installer</span>
+                <small>.exe · x64</small>
+              </a>
+              <a
+                class="dl-item"
+                data-asset="win-zip"
+                href="https://github.com/rramirezacosta/ramses-studio/releases/latest"
+              >
+                <span>Portable Archive</span>
+                <small>.zip · x64</small>
+              </a>
+            </div>
+          </article>
+
+          <!-- Linux -->
+          <article class="download-card reveal" data-platform-card="linux">
+            <div>
+              <div class="platform-head">
+                <h3 class="platform-title">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12.9 2.5c1 0 1.9.5 2.4 1.5.5.9.8 2 .9 3.2 0 .5.4 1 .8 1.6 1 1.4 2.2 3.1 2.4 5.3.1 1.3-.2 2.3-.8 2.9.3.4.5 1 .3 1.6-.1.5-.5.8-1 .9-.5.1-1 0-1.5-.1-.8-.2-1.6-.4-2.4-.2-.6.1-1.2.2-1.9.2s-1.3-.1-1.9-.2c-.8-.2-1.6 0-2.4.2-.5.1-1 .2-1.5.1-.5-.1-.9-.4-1-.9-.2-.6 0-1.2.3-1.6-.6-.6-.9-1.6-.8-2.9.2-2.2 1.4-3.9 2.4-5.3.4-.6.8-1.1.8-1.6.1-1.2.4-2.3.9-3.2.5-1 1.4-1.5 2.4-1.5zM9.7 12.6c-.6 0-1.1.6-1.1 1.3s.5 1.3 1.1 1.3 1.1-.6 1.1-1.3-.5-1.3-1.1-1.3zm4.6 0c-.6 0-1.1.6-1.1 1.3s.5 1.3 1.1 1.3 1.1-.6 1.1-1.3-.5-1.3-1.1-1.3z" />
+                  </svg>
+                  Linux
+                </h3>
+                <span class="rec-tag" data-rec-tag="linux" hidden>Your OS</span>
+              </div>
+              <p>Universal AppImage, sandboxed Flatpak bundle, or native Fedora RPM package.</p>
+            </div>
+            <div class="download-links">
+              <a
+                class="dl-item primary-dl"
+                data-asset="linux-appimage"
+                href="https://github.com/rramirezacosta/ramses-studio/releases/download/v2.1.0/Ramses.Studio-2.1.0-linux-x86_64.AppImage"
+              >
+                <span>Universal AppImage</span>
+                <small>.AppImage</small>
+              </a>
+              <a
+                class="dl-item"
+                data-asset="linux-flatpak"
+                href="https://github.com/rramirezacosta/ramses-studio/releases/latest"
+              >
+                <span>Flatpak Bundle</span>
+                <small>.flatpak</small>
+              </a>
+              <a
+                class="dl-item"
+                data-asset="linux-rpm"
+                href="https://github.com/rramirezacosta/ramses-studio/releases/latest"
+              >
+                <span>Fedora Package</span>
+                <small>.rpm</small>
+              </a>
+            </div>
+          </article>
+
+          <!-- macOS & Source -->
+          <article class="download-card reveal">
+            <div>
+              <div class="platform-head">
+                <h3 class="platform-title">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="16 18 22 12 16 6" />
+                    <polyline points="8 6 2 12 8 18" />
+                  </svg>
+                  macOS &amp; Source
+                </h3>
+              </div>
+              <p>
+                Prebuilt macOS installers are not published yet. You can compile
+                Ramses Studio locally with Node.js 20+ and Rust.
+              </p>
+            </div>
+            <div class="download-links">
+              <a
+                class="dl-item"
+                href="https://github.com/rramirezacosta/ramses-studio#getting-started"
+              >
+                <span>Build Instructions</span>
+                <small>README</small>
+              </a>
+              <a
+                class="dl-item"
+                href="https://github.com/rramirezacosta/ramses-studio/releases"
+              >
+                <span>All GitHub Releases</span>
+                <small id="release-tag-label">v2.1.0</small>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <p class="releases-footer">
+          Every release is built openly via GitHub Actions. Need checksums or older versions?
+          <a href="https://github.com/rramirezacosta/ramses-studio/releases">Browse all releases →</a>
+        </p>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="container">
+        <div class="section-header reveal">
+          <span class="eyebrow">FAQ</span>
+          <h2 class="section-title">Common questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item reveal" open>
+            <summary>Does Ramses Studio really work offline?</summary>
+            <div class="faq-answer">
+              Yes. On your first import, Ramses Studio asks for your consent to
+              download the pinned, SHA-256 verified HTDemucs six-stem model
+              (~246 MB) once and caches it locally. After that, stem separation,
+              playback, looping, and MP3 export all run 100% offline.
+            </div>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>Do I need a dedicated GPU?</summary>
+            <div class="faq-answer">
+              No. Separation runs locally via ONNX Runtime across all available
+              CPU cores, so it works on standard laptops and desktops without
+              special graphics drivers.
+            </div>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>What audio formats and sources are supported?</summary>
+            <div class="faq-answer">
+              You can import local <code>WAV</code>, <code>FLAC</code>, and
+              <code>MP3</code> files, or paste a YouTube URL directly inside the
+              app. Custom practice mixes can be exported to <code>MP3</code>.
+            </div>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>Is it really free, and what about privacy?</summary>
+            <div class="faq-answer">
+              Ramses Studio is free and open-source under the GPL-3.0 license.
+              There is no account, no telemetry, and no backend server. Your
+              audio stays on your computer unless you explicitly enable optional
+              Google Drive sync to your own Drive app folder.
+            </div>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>Can I use my own local model file completely offline?</summary>
+            <div class="faq-answer">
+              Yes — set the <code>RAMSES_MODEL_PATH</code> environment variable
+              to a local copy of <code>htdemucs_6s.onnx</code> and the app will
+              use it directly with no network download required.
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="brand" href="#">
+              <img src="assets/app_512.png" alt="" width="28" height="28" />
+              Ramses&thinsp;<span>Studio</span>
+            </a>
+            <p>
+              Offline six-stem separation and DAW-style practice timeline for
+              musicians. Free and open-source under GPL-3.0.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h4>Product</h4>
+            <ul>
+              <li><a href="#preview">Studio Preview</a></li>
+              <li><a href="#practice">For Musicians</a></li>
+              <li><a href="#features">Features</a></li>
+              <li><a href="#faq">FAQ</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>Downloads</h4>
+            <ul>
+              <li><a href="#download">Windows &amp; Linux</a></li>
+              <li><a href="https://github.com/rramirezacosta/ramses-studio/releases">All Releases</a></li>
+              <li><a href="https://github.com/rramirezacosta/ramses-studio#building">Build from Source</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>Project &amp; Legal</h4>
+            <ul>
+              <li><a href="https://github.com/rramirezacosta/ramses-studio">GitHub Source</a></li>
+              <li><a href="https://github.com/rramirezacosta/ramses-studio/issues">Report an Issue</a></li>
+              <li><a href="privacy.html">Privacy Policy</a></li>
+              <li><a href="terms.html">Terms of Use</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>Made by <a href="https://github.com/rramirezacosta">@rramirezacosta</a> · GPL-3.0 License</span>
+          <span>Powered by Tauri · React · HTDemucs · ONNX Runtime</span>
+        </div>
       </div>
-      <div class="card reveal">
-        <div class="icon">🔁</div>
-        <h3>Section looping</h3>
-        <p>Drag over any waveform to grab a loop of the passage you are rehearsing and keep it spinning.</p>
-      </div>
-      <div class="card reveal">
-        <div class="icon">📥</div>
-        <h3>Any source, decoded</h3>
-        <p>Audio is decoded by the browser, MP3 encoding runs in a worker, and cover art is drawn on a canvas — no native converter needed; YouTube audio is resolved and downloaded in Rust.</p>
-      </div>
-      <div class="card reveal">
-        <div class="icon">🔒</div>
-        <h3>Local-first by design</h3>
-        <p>Inference, songs, and generated stems never leave your machine. Your library lives in your home folder.</p>
-      </div>
-    </div>
-  </section>
+    </footer>
 
-  <section id="usage" class="container" style="padding-top: 30px; padding-bottom: 30px;">
-    <h2 class="section-title">Practice in four steps</h2>
-    <p class="section-lede">From import to hands-on-keys in under a minute.</p>
-    <div class="steps">
-      <div class="step reveal"><span class="num">1</span><p><b>Import audio</b> — choose a WAV, FLAC, or MP3 file, or paste a YouTube URL.</p></div>
-      <div class="step reveal"><span class="num">2</span><p><b>Separate</b> — the AI model runs locally, downloaded once on first use.</p></div>
-      <div class="step reveal"><span class="num">3</span><p><b>Open the song</b> — all six stems load as tracks in the timeline.</p></div>
-      <div class="step reveal"><span class="num">4</span><p><b>Rehearse</b> — mute and solo tracks, balance the mix, and loop the tricky sections.</p></div>
-    </div>
-  </section>
-
-  <footer>
-    <div>
-      <span class="foot-brand"><img src="assets/app_512.png" alt="" /> Ramses Studio</span><br />
-      Built with Tauri · React · Htdemucs · ytdown · ONNX Runtime<br />
-      Made by <a href="https://github.com/rramirezacosta">@rramirezacosta</a> — <a href="https://github.com/rramirezacosta/ramses-studio/releases">download</a> · <a href="https://github.com/rramirezacosta/ramses-studio">source</a> · <a href="privacy.html">privacy</a> · <a href="terms.html">terms</a>
-    </div>
-  </footer>
-
-  <script>
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible')
-          observer.unobserve(entry.target)
-        }
-      }
-    }, { threshold: 0.15 })
-    document.querySelectorAll('.reveal').forEach((element) => observer.observe(element))
-
-    /* ---- OS-aware download button ---- */
-    const PLATFORMS = {
-      windows: {
-        href: 'https://github.com/rramirezacosta/ramses-studio/releases/download/v2.1.0/Ramses%20Studio_2.1.0_x64-setup.exe',
-        name: 'Windows',
-        icon: '<path d="M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z"/>',
-      },
-      linux: {
-        href: 'https://github.com/rramirezacosta/ramses-studio/releases/download/v2.1.0/Ramses.Studio-2.1.0-linux-x86_64.AppImage',
-        name: 'Linux',
-        icon: '<path d="M12.9 2.5c1 0 1.9.5 2.4 1.5.5.9.8 2 .9 3.2 0 .5.4 1 .8 1.6 1 1.4 2.2 3.1 2.4 5.3.1 1.3-.2 2.3-.8 2.9.3.4.5 1 .3 1.6-.1.5-.5.8-1 .9-.5.1-1 0-1.5-.1-.8-.2-1.6-.4-2.4-.2-.6.1-1.2.2-1.9.2s-1.3-.1-1.9-.2c-.8-.2-1.6 0-2.4.2-.5.1-1 .2-1.5.1-.5-.1-.9-.4-1-.9-.2-.6 0-1.2.3-1.6-.6-.6-.9-1.6-.8-2.9.2-2.2 1.4-3.9 2.4-5.3.4-.6.8-1.1.8-1.6.1-1.2.4-2.3.9-3.2.5-1 1.4-1.5 2.4-1.5zM9.7 12.6c-.6 0-1.1.6-1.1 1.3s.5 1.3 1.1 1.3 1.1-.6 1.1-1.3-.5-1.3-1.1-1.3zm4.6 0c-.6 0-1.1.6-1.1 1.3s.5 1.3 1.1 1.3 1.1-.6 1.1-1.3-.5-1.3-1.1-1.3z"/>',
-      },
-    }
-
-    function detectPlatform() {
-      const ua = navigator.userAgent || ''
-      const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
-      if (/Win/i.test(ua) || /Win/i.test(platform)) return 'windows'
-      if (/Linux|X11|CrOS|Android/i.test(ua) || /Linux/i.test(platform)) return 'linux'
-      // No macOS build yet — Mac users fall through to the generic releases link.
-      return null
-    }
-
-    const detected = detectPlatform()
-    const btn = document.getElementById('download-btn')
-    const label = document.getElementById('download-label')
-    const graphic = document.getElementById('os-icon-graphic')
-    const hint = document.getElementById('download-hint')
-    const assetHref = (key) => PLATFORMS[key].href
-
-    // Default (no OS detected): keep link to the releases page, show a generic download arrow.
-    graphic.innerHTML = '<path d="M12 3v10.6l3.3-3.3 1.4 1.4L12 16.4l-4.7-4.7 1.4-1.4 3.3 3.3V3h2zM5 19h14v2H5z"/>'
-
-    if (detected) {
-      const p = PLATFORMS[detected]
-      btn.href = assetHref(detected)
-      graphic.innerHTML = p.icon
-      graphic.setAttribute('viewBox', '0 0 24 24')
-      btn.setAttribute('aria-label', `Download Ramses Studio for ${p.name}`)
-      label.textContent = `Download for ${p.name}`
-
-      // Build the "other platform" hint with the remaining asset.
-      const other = Object.keys(PLATFORMS).find((k) => k !== detected)
-      const ext = assetHref(other).split('.').pop()
-      hint.innerHTML = `Not on ${p.name}? Grab <a href="${assetHref(other)}">${PLATFORMS[other].name} (.${ext})</a>.`
-      hint.hidden = false
-    }
-  </script>
-</body>
+    <script src="app.js" defer></script>
+  </body>
 </html>
