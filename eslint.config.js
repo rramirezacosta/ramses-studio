@@ -16,6 +16,22 @@ export default tseslint.config(
     rules: { 'no-regex-spaces': 'off' },
   },
   {
+    files: ['pages/**/*.js'],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        navigator: 'readonly',
+        fetch: 'readonly',
+        sessionStorage: 'readonly',
+        IntersectionObserver: 'readonly',
+        requestAnimationFrame: 'readonly',
+        cancelAnimationFrame: 'readonly',
+        clearInterval: 'readonly',
+      },
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}', '*.config.ts'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
